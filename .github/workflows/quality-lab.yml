@@ -36,6 +36,7 @@ jobs:
           python-version: '3.11'
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install transformers scikit-learn
+      - run: python quality_lab/train_local.py
       - run: python quality_lab/evaluate.py
       - uses: actions/upload-artifact@v4
         if: always()
