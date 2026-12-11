@@ -26,7 +26,7 @@ class FakeUI:
 class Integration(unittest.TestCase):
     def test_synthetic_pipeline(self):
         now = datetime.now(timezone.utc)
-        coverage = [(now.date()-timedelta(days=i)).isoformat() for i in range(1,30)]
+        coverage = [(now.date()-timedelta(days=i)).isoformat() for i in range(30)]
         # Fixture classifier only: not a test of an AI model.
         rows = []
         for i in range(8):
