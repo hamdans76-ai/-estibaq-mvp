@@ -1,4 +1,14 @@
 from pathlib import Path
+import time
+from urllib.request import urlopen
+for attempt in range(60):
+    try:
+        urlopen('http://127.0.0.1:8501/_stcore/health',timeout=2).close()
+        break
+    except OSError:
+        time.sleep(1)
+else:
+    raise RuntimeError('Streamlit did not start')
 from playwright.sync_api import sync_playwright
 out=Path("quality-results")
 out.mkdir(exist_ok=True)
