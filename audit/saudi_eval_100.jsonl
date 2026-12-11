@@ -1,0 +1,100 @@
+{"id":1,"text":"طلبي للحين ما وصل","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":2,"text":"وين المندوب من الصبح","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":3,"text":"كل شوي يقولون بالطريق","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":4,"text":"تأخروا علي واجد","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":5,"text":"وصل الطلب بعد الموعد","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":6,"text":"ما جاني شي للحين","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":7,"text":"المندوب سحب علي","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":8,"text":"طلبت أمس ولا وصل","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":9,"text":"التوصيل طول مرة","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":10,"text":"مو معقول هالتأخير","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":11,"text":"انتظرت لين الليل","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":12,"text":"موعدهم راح وما حضروا","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":13,"text":"كل يوم يأجلون","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":14,"text":"وش سالفة تأخير الطلب","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":15,"text":"الشحنة واقفة من أسبوع","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":16,"text":"ما التزموا بوقت التوصيل","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":17,"text":"المندوب ما رد","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":18,"text":"وصلني الطلب متأخر","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":19,"text":"طفشت وأنا أنتظر","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":20,"text":"يا ليت يوصلون بوقتهم","sentiment":"negative","category":"delivery","synthetic":true}
+{"id":21,"text":"خصموا مني مرتين","sentiment":"negative","category":"payment","synthetic":true}
+{"id":22,"text":"فلوسي للحين ما رجعت","sentiment":"negative","category":"payment","synthetic":true}
+{"id":23,"text":"حاسبوني زيادة","sentiment":"negative","category":"payment","synthetic":true}
+{"id":24,"text":"المبلغ غلط بالفاتورة","sentiment":"negative","category":"payment","synthetic":true}
+{"id":25,"text":"دفعت ولا تأكد الطلب","sentiment":"negative","category":"payment","synthetic":true}
+{"id":26,"text":"وش هالرسوم الزايدة","sentiment":"negative","category":"payment","synthetic":true}
+{"id":27,"text":"الاسترجاع طول","sentiment":"negative","category":"payment","synthetic":true}
+{"id":28,"text":"سحبوا المبلغ بدون طلب","sentiment":"negative","category":"payment","synthetic":true}
+{"id":29,"text":"خصمي ما انحسب","sentiment":"negative","category":"payment","synthetic":true}
+{"id":30,"text":"ما رجعوا باقي المبلغ","sentiment":"negative","category":"payment","synthetic":true}
+{"id":31,"text":"الفاتورة غير السعر","sentiment":"negative","category":"payment","synthetic":true}
+{"id":32,"text":"كل مرة يرفض الدفع","sentiment":"negative","category":"payment","synthetic":true}
+{"id":33,"text":"المبلغ معلق بالبنك","sentiment":"negative","category":"payment","synthetic":true}
+{"id":34,"text":"دفعت كاش وخصموا بعد","sentiment":"negative","category":"payment","synthetic":true}
+{"id":35,"text":"ما وصلني إشعار الاسترداد","sentiment":"negative","category":"payment","synthetic":true}
+{"id":36,"text":"حسبوا علي توصيل مجاني","sentiment":"negative","category":"payment","synthetic":true}
+{"id":37,"text":"الكوبون ما اشتغل","sentiment":"negative","category":"payment","synthetic":true}
+{"id":38,"text":"السعر تغير عند الدفع","sentiment":"negative","category":"payment","synthetic":true}
+{"id":39,"text":"أبي فلوسي ترجع","sentiment":"negative","category":"payment","synthetic":true}
+{"id":40,"text":"المحاسبة فيها غلط","sentiment":"negative","category":"payment","synthetic":true}
+{"id":41,"text":"ما أحد يرد علي","sentiment":"negative","category":"service","synthetic":true}
+{"id":42,"text":"خدمة العملاء تسحب","sentiment":"negative","category":"service","synthetic":true}
+{"id":43,"text":"الموظف قفل بوجهي","sentiment":"negative","category":"service","synthetic":true}
+{"id":44,"text":"كل واحد يحولني للثاني","sentiment":"negative","category":"service","synthetic":true}
+{"id":45,"text":"ما حلوا مشكلتي","sentiment":"negative","category":"service","synthetic":true}
+{"id":46,"text":"ردهم ما له دخل","sentiment":"negative","category":"service","synthetic":true}
+{"id":47,"text":"انتظرت الرد ساعة","sentiment":"negative","category":"service","synthetic":true}
+{"id":48,"text":"أسلوب الموظف ضايقني","sentiment":"negative","category":"service","synthetic":true}
+{"id":49,"text":"ما عطوني جواب واضح","sentiment":"negative","category":"service","synthetic":true}
+{"id":50,"text":"يقولون بنرجع لك ولا رجعوا","sentiment":"negative","category":"service","synthetic":true}
+{"id":51,"text":"الشات يعلق","sentiment":"negative","category":"service","synthetic":true}
+{"id":52,"text":"ما فيه أحد يفهم المشكلة","sentiment":"negative","category":"service","synthetic":true}
+{"id":53,"text":"طلبت مدير ولا جاني","sentiment":"negative","category":"service","synthetic":true}
+{"id":54,"text":"ردوا علي بعد يومين","sentiment":"negative","category":"service","synthetic":true}
+{"id":55,"text":"كل مرة أعيد السالفة","sentiment":"negative","category":"service","synthetic":true}
+{"id":56,"text":"ما احترموا دوري","sentiment":"negative","category":"service","synthetic":true}
+{"id":57,"text":"الموظف تجاهلني","sentiment":"negative","category":"service","synthetic":true}
+{"id":58,"text":"الدعم ما فادني","sentiment":"negative","category":"service","synthetic":true}
+{"id":59,"text":"ما قدرت أوصل لخدمة العملاء","sentiment":"negative","category":"service","synthetic":true}
+{"id":60,"text":"وعدوني بحل ولا صار","sentiment":"negative","category":"service","synthetic":true}
+{"id":61,"text":"يعطيهم العافية","sentiment":"positive","category":"none","synthetic":true}
+{"id":62,"text":"وصل بدري ما شاء الله","sentiment":"positive","category":"none","synthetic":true}
+{"id":63,"text":"تعاملهم زين","sentiment":"positive","category":"none","synthetic":true}
+{"id":64,"text":"خدمتهم تبيض الوجه","sentiment":"positive","category":"none","synthetic":true}
+{"id":65,"text":"رجعوا فلوسي بسرعة","sentiment":"positive","category":"none","synthetic":true}
+{"id":66,"text":"الموظف ما قصر","sentiment":"positive","category":"none","synthetic":true}
+{"id":67,"text":"الطلب مضبوط","sentiment":"positive","category":"none","synthetic":true}
+{"id":68,"text":"كل شي تمام","sentiment":"positive","category":"none","synthetic":true}
+{"id":69,"text":"التوصيل سريع","sentiment":"positive","category":"none","synthetic":true}
+{"id":70,"text":"سعرهم مناسب","sentiment":"positive","category":"none","synthetic":true}
+{"id":71,"text":"تجربة حلوة","sentiment":"positive","category":"none","synthetic":true}
+{"id":72,"text":"ردوا علي بسرعة","sentiment":"positive","category":"none","synthetic":true}
+{"id":73,"text":"حلوا المشكلة من أول مرة","sentiment":"positive","category":"none","synthetic":true}
+{"id":74,"text":"أنصح فيهم","sentiment":"positive","category":"none","synthetic":true}
+{"id":75,"text":"ما واجهت أي مشكلة","sentiment":"positive","category":"none","synthetic":true}
+{"id":76,"text":"شغل مرتب","sentiment":"positive","category":"none","synthetic":true}
+{"id":77,"text":"المندوب محترم","sentiment":"positive","category":"none","synthetic":true}
+{"id":78,"text":"أحسن من المرة اللي راحت","sentiment":"positive","category":"none","synthetic":true}
+{"id":79,"text":"الدفع سهل","sentiment":"positive","category":"none","synthetic":true}
+{"id":80,"text":"بكرر الطلب إن شاء الله","sentiment":"positive","category":"none","synthetic":true}
+{"id":81,"text":"متى يفتح الفرع","sentiment":"neutral","category":"none","synthetic":true}
+{"id":82,"text":"وين موقعكم","sentiment":"neutral","category":"none","synthetic":true}
+{"id":83,"text":"كم سعر التوصيل","sentiment":"neutral","category":"none","synthetic":true}
+{"id":84,"text":"عندكم دفع كاش","sentiment":"neutral","category":"none","synthetic":true}
+{"id":85,"text":"كيف أتابع الطلب","sentiment":"neutral","category":"none","synthetic":true}
+{"id":86,"text":"هل فيه فرع بعرعر","sentiment":"neutral","category":"none","synthetic":true}
+{"id":87,"text":"وش ساعات الدوام","sentiment":"neutral","category":"none","synthetic":true}
+{"id":88,"text":"أقدر أغير العنوان","sentiment":"neutral","category":"none","synthetic":true}
+{"id":89,"text":"كيف ألغي الطلب","sentiment":"neutral","category":"none","synthetic":true}
+{"id":90,"text":"هل عندكم تطبيق","sentiment":"neutral","category":"none","synthetic":true}
+{"id":91,"text":"كم مدة الاسترجاع","sentiment":"neutral","category":"none","synthetic":true}
+{"id":92,"text":"وين رقم التواصل","sentiment":"neutral","category":"none","synthetic":true}
+{"id":93,"text":"أقدر أستلم من الفرع","sentiment":"neutral","category":"none","synthetic":true}
+{"id":94,"text":"هل فيه توصيل اليوم","sentiment":"neutral","category":"none","synthetic":true}
+{"id":95,"text":"وش طرق الدفع","sentiment":"neutral","category":"none","synthetic":true}
+{"id":96,"text":"متى ينتهي العرض","sentiment":"neutral","category":"none","synthetic":true}
+{"id":97,"text":"هل المنتج متوفر","sentiment":"neutral","category":"none","synthetic":true}
+{"id":98,"text":"كيف أسجل حساب","sentiment":"neutral","category":"none","synthetic":true}
+{"id":99,"text":"أبي أعرف حالة الطلب","sentiment":"neutral","category":"none","synthetic":true}
+{"id":100,"text":"هل تفتحون الجمعة","sentiment":"neutral","category":"none","synthetic":true}
