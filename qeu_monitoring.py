@@ -52,6 +52,7 @@ def historical_alerts(rows, covered_days, now=None):
     return alerts
 
 def render(client, st):
+    st.markdown('<style>[data-testid="stAppViewContainer"] {direction:rtl;text-align:right;} h1 {font-size:1.8rem!important;}</style>', unsafe_allow_html=True)
     st.title("مراقبة كيو | استباق")
     test = st.checkbox("عرض البيانات الاصطناعية للاختبار", value=False)
     if test:
@@ -78,7 +79,9 @@ def render(client, st):
     st.metric("البلاغات الرسمية (منفصلة)", len(official))
     if rows:
         sources = sorted({r["source_type"] for r in rows})
-        st.write("توزيع المصادر", {s: sum(r["source_type"] == s for r in rows) for s in sources})
+        st.subheader("توزيع المصادر")
+        for s in sources:
+            st.write(s, sum(r["source_type"] == s for r in rows))
     alerts = patterns(rows)
     st.metric("أنماط الإنذار خلال 24 ساعة", len(alerts))
     for category, count, level in alerts:
@@ -86,7 +89,10 @@ def render(client, st):
     st.caption("العتبات العددية نشطة. المحرك التاريخي يتطلب سجل تغطية موثق لمدة 29 يوماً قبل تفعيله على البيانات الحية. غياب السجلات لا يعني غياب الشكاوى.")
     if rows:
         import pandas as pd
-        st.bar_chart(pd.Series([r["sentiment"] for r in rows]).value_counts())
-        st.dataframe([{k:v for k,v in r.items() if k not in ("author_token","id")} for r in rows], hide_index=True)
+        labels = {"negative":"سلبي","positive":"إيجابي","mixed":"مختلط","neutral":"محايد"}
+        counts = pd.Series([labels.get(r["sentiment"],r["sentiment"]) for r in rows]).value_counts().rename_axis("المشاعر").reset_index(name="العدد")
+        st.bar_chart(counts, x="المشاعر", y="العدد")
+        frame = pd.DataFrame([{k:v for k,v in r.items() if k not in ("author_token","id")} for r in rows])
+        st.dataframe(frame.rename(columns={"source_type":"المصدر","source_url":"الرابط","published_at":"تاريخ النشر","sanitized_text":"النص","category":"التصنيف","sentiment":"المشاعر","root_cause":"السبب المحتمل","confidence":"الثقة","urgency_score":"الخطورة","evidence_status":"حالة الدليل"}), hide_index=True)
     else:
         st.info("لا توجد سجلات في المجموعة المختارة.")
