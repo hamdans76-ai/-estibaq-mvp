@@ -232,7 +232,7 @@ supabase = get_supabase_client()
 st.sidebar.title("منصة استباق")
 page = st.sidebar.radio(
     "اختر الصفحة",
-    ["إرسال ملاحظة", "لوحة الإدارة"],
+    ["إرسال ملاحظة", "لوحة الإدارة", "مراقبة كيو"],
 )
 
 if page == "إرسال ملاحظة":
@@ -390,3 +390,12 @@ elif page == "لوحة الإدارة":
         use_container_width=True,
         hide_index=True,
     )
+
+
+elif page == "مراقبة كيو":
+    require_admin_login()
+    if st.sidebar.button("تسجيل الخروج"):
+        st.session_state.admin_authenticated = False
+        st.rerun()
+    from qeu_monitoring import render
+    render(supabase, st)
