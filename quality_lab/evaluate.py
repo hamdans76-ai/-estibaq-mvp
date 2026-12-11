@@ -6,7 +6,7 @@ from sklearn.metrics import accuracy_score, classification_report
 rows=[json.loads(x) for x in Path("quality_lab/holdout.jsonl").read_text().splitlines()]
 out=Path("quality-results")
 out.mkdir(exist_ok=True)
-models=["CAMeL-Lab/bert-base-arabic-camelbert-da-sentiment","Abdelkareem/arabic-sentiment-analysis-MARBERT"]
+models=["CAMeL-Lab/bert-base-arabic-camelbert-da-sentiment","Ammar-alhaj-ali/arabic-MARBERT-sentiment"]
 # MARBERT base is not a sentiment classifier; never score a random head.
 results={}
 for model in models:
