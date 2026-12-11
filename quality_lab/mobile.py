@@ -1,0 +1,17 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+out=Path("quality-results")
+out.mkdir(exist_ok=True)
+with sync_playwright() as p:
+    browser=p.chromium.launch()
+    for width,height in [(320,640),(390,844),(412,915)]:
+        page=browser.new_page(viewport={"width":width,"height":height},is_mobile=True,has_touch=True)
+        page.goto("http://127.0.0.1:8501",wait_until="domcontentloaded")
+        page.get_by_text("صوتك مسموع",exact=True).wait_for(timeout=60000)
+        page.get_by_role("textbox",name="ملاحظتك").fill("طلبي للحين ما وصل")
+        page.get_by_role("button",name="إرسال الملاحظة").click()
+        page.get_by_text("التحليل الخارجي معطل في نسخة التدقيق.").wait_for()
+        page.screenshot(path=str(out/f"feedback-{width}.png"),full_page=True)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2")
+        page.close()
+    browser.close()
