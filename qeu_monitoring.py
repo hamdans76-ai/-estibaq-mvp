@@ -1,5 +1,15 @@
 from datetime import datetime, timezone, timedelta
 
+
+def parse_stamp(value):
+    if not isinstance(value, str):
+        raise ValueError("missing timestamp")
+    stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if stamp.tzinfo is None:
+        raise ValueError("timezone required")
+    return stamp
+
+
 def patterns(rows, now=None):
     now = now or datetime.now(timezone.utc)
     groups = {}
@@ -9,12 +19,13 @@ def patterns(rows, now=None):
         if row.get("sentiment") not in ("negative", "mixed") or not row.get("author_token"):
             continue
         try:
-            stamp = datetime.fromisoformat(row["published_at"].replace("Z", "+00:00"))
+            stamp = parse_stamp(row.get("published_at"))
             if not now-timedelta(hours=24) <= stamp <= now:
                 continue
         except (ValueError, TypeError, KeyError):
             continue
-        groups.setdefault(row["category"], set()).add(row["author_token"])
+        if row.get("category"):
+            groups.setdefault(row["category"], set()).add(row["author_token"])
     return [(category, len(authors), "orange" if len(authors)>=5 else "yellow")
             for category, authors in sorted(groups.items()) if len(authors)>=3]
 
@@ -30,17 +41,20 @@ def historical_alerts(rows, covered_days, now=None):
         if r.get("source_type") in ("ministry_commerce","sfda") or r.get("sentiment") not in ("negative","mixed") or not r.get("author_token"):
             continue
         try:
-            stamp = datetime.fromisoformat(r["published_at"].replace("Z","+00:00"))
+            stamp = parse_stamp(r.get("published_at"))
             age = (now-stamp).total_seconds()/86400
         except (ValueError,TypeError,KeyError):
             continue
         if not 0 <= age < 29:
             continue
         day = int(age)
+        if not r.get("category"):
+            continue
         bucket = groups.setdefault(r["category"], {})
         authors = bucket.setdefault(day,{})
         token = r["author_token"]
-        severe = r.get("evidence_status") == "verified" and (r.get("urgency_score") or 0) >= 8
+        score = r.get("urgency_score")
+        severe = r.get("evidence_status") == "verified" and isinstance(score, (int, float)) and not isinstance(score, bool) and 8 <= score <= 10
         authors[token] = authors.get(token,False) or severe
     alerts = []
     for category, days in sorted(groups.items()):
@@ -51,7 +65,7 @@ def historical_alerts(rows, covered_days, now=None):
             alerts.append((category,len(current),round(baseline,2),"red" if red else "orange"))
     return alerts
 
-def render(client, st):
+def render(client, st, covered_days=()):
     st.markdown('<style>[data-testid="stAppViewContainer"] {direction:rtl;text-align:right;} h1 {font-size:1.8rem!important;}</style>', unsafe_allow_html=True)
     st.title("مراقبة كيو | استباق")
     test = st.checkbox("عرض البيانات الاصطناعية للاختبار", value=False)
@@ -86,7 +100,13 @@ def render(client, st):
     st.metric("أنماط الإنذار خلال 24 ساعة", len(alerts))
     for category, count, level in alerts:
         st.warning(f"{category}: {count} حسابات مستقلة بحسب الرموز المتاحة — {'برتقالي' if level=='orange' else 'أصفر'}")
-    st.caption("العتبات العددية نشطة. المحرك التاريخي يتطلب سجل تغطية موثق لمدة 29 يوماً قبل تفعيله على البيانات الحية. غياب السجلات لا يعني غياب الشكاوى.")
+    historical = historical_alerts(rows, covered_days)
+    st.metric("الإنذارات التاريخية", len(historical))
+    for category, count, baseline, level in historical:
+        message = f"{category}: {count} مقابل متوسط {baseline} — {level}"
+        (st.error if level == "red" else st.warning)(message)
+    if not covered_days:
+        st.caption("المحرك التاريخي ينتظر سجل تغطية موثق. غياب السجلات لا يعني غياب الشكاوى.")
     if rows:
         import pandas as pd
         labels = {"negative":"سلبي","positive":"إيجابي","mixed":"مختلط","neutral":"محايد"}
