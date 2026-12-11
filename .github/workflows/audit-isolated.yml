@@ -13,6 +13,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install pandas
-      - run: python -m unittest -v test_qeu_monitoring test_audit_integration test_audit_security test_acceptance_lab
+      - run: pip install -r requirements.txt
+      - run: python -m unittest -v test_qeu_monitoring test_audit_integration test_audit_security test_acceptance_lab test_app_ui
       - run: python -m py_compile app.py qeu_monitoring.py
