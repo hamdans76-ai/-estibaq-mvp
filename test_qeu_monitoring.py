@@ -14,5 +14,10 @@ class TestPatterns(unittest.TestCase):
         self.assertEqual(patterns([dict(r, published_at=(now-timedelta(hours=25)).isoformat()) for r in rows], now), [])
         self.assertEqual(patterns([dict(r, sentiment="positive") for r in rows], now), [])
 
+    def test_official_not_complaint(self):
+        now = datetime.now(timezone.utc)
+        rows = [dict(category="delivery", sentiment="negative", author_token=str(i), published_at=now.isoformat(), source_type="sfda") for i in range(5)]
+        self.assertEqual(patterns(rows, now), [])
+
 if __name__ == "__main__":
     unittest.main()
