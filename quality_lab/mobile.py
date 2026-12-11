@@ -23,7 +23,11 @@ with sync_playwright() as p:
         page.get_by_text("التحليل الخارجي معطل في نسخة التدقيق.").wait_for()
         page.screenshot(path=str(out/f"feedback-{width}.png"),full_page=True)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2")
-        page.get_by_test_id("stSidebar").get_by_text("لوحة الإدارة",exact=True).click(force=True)
+        sidebar=page.get_by_test_id("stSidebar")
+        toggle=page.get_by_test_id("stSidebarCollapsedControl")
+        if toggle.is_visible():
+            toggle.click()
+        sidebar.get_by_text("لوحة الإدارة",exact=True).click()
         page.get_by_text("كلمة مرور لوحة الإدارة",exact=True).wait_for()
         page.get_by_role("textbox",name="كلمة مرور لوحة الإدارة").fill("quality-local-only")
         page.get_by_role("button",name="دخول",exact=True).click()
