@@ -1,0 +1,28 @@
+name: Qeu isolated tests
+on:
+  push:
+    branches: ['feature/qeu-monitoring']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest -v test_qeu_monitoring
+      - run: python -m py_compile app.py qeu_monitoring.py
+      - name: Streamlit smoke test without secrets
+        run: |
+          python - <<'PY'
+          from streamlit.testing.v1 import AppTest
+          app = AppTest.from_file("app.py").run()
+          assert not app.exception
+          app.sidebar.radio[0].set_value("مراقبة كيو").run()
+          assert not app.exception
+          assert any("ADMIN_PASSWORD" in e.value for e in app.error)
+          PY
