@@ -1,4 +1,5 @@
 import hmac
+import time
 import json
 import re
 from datetime import datetime, timezone
@@ -47,6 +48,7 @@ TWILIO_WHATSAPP_FROM = get_secret(
 )
 MANAGER_WHATSAPP = get_secret("MANAGER_WHATSAPP")
 ADMIN_PASSWORD = get_secret("ADMIN_PASSWORD")
+ENABLE_EXTERNAL_CALLS = get_secret("ENABLE_EXTERNAL_CALLS").lower() == "true"
 
 
 LOCATIONS = {
@@ -105,6 +107,8 @@ def get_supabase_client():
 
 
 def analyze_with_ai(text, source, location):
+    if not ENABLE_EXTERNAL_CALLS or len(text) > 2000:
+        raise ValueError("External calls disabled or input too long")
     if not OPENAI_API_KEY:
         raise ValueError("مفتاح OpenAI غير مضبوط في إعدادات التطبيق.")
 
@@ -169,6 +173,8 @@ def analyze_with_ai(text, source, location):
 
 
 def send_whatsapp_alert(data, location):
+    if not ENABLE_EXTERNAL_CALLS:
+        return False, "الإرسال الخارجي معطل"
     if not (
         TWILIO_ACCOUNT_SID
         and TWILIO_AUTH_TOKEN
@@ -214,14 +220,23 @@ def require_admin_login():
     if st.session_state.get("admin_authenticated"):
         return
 
+    if time.monotonic() < st.session_state.get("admin_locked_until", 0):
+        st.error("انتظر قبل إعادة المحاولة")
+        st.stop()
+
     with st.form("admin_login"):
         password = st.text_input("كلمة مرور لوحة الإدارة", type="password")
         submitted = st.form_submit_button("دخول")
 
     if submitted:
-        if hmac.compare_digest(password, ADMIN_PASSWORD):
+        if hmac.compare_digest(password.encode(), ADMIN_PASSWORD.encode()):
+            st.session_state.admin_failures = 0
             st.session_state.admin_authenticated = True
             st.rerun()
+        st.session_state.admin_failures = st.session_state.get("admin_failures", 0) + 1
+        if st.session_state.admin_failures >= 5:
+            st.session_state.admin_locked_until = time.monotonic() + 60
+            st.session_state.admin_failures = 0
         st.error("كلمة المرور غير صحيحة.")
 
     st.stop()
@@ -250,17 +265,22 @@ if page == "إرسال ملاحظة":
             ["رمز QR الميداني", "منصة X", "واتساب خدمة العملاء", "مركز الاتصال"],
         )
         location = st.selectbox("الفرع أو المدينة", list(LOCATIONS.keys()))
-        user_text = st.text_area("ملاحظتك")
+        user_text = st.text_area("ملاحظتك", max_chars=2000)
         submitted = st.form_submit_button("إرسال الملاحظة")
 
     if submitted:
         if not user_text.strip():
             st.error("اكتب الملاحظة أولًا.")
+        elif not ENABLE_EXTERNAL_CALLS:
+            st.info("التحليل الخارجي معطل في نسخة التدقيق.")
+        elif time.monotonic() - st.session_state.get("last_feedback", -1e9) < 30:
+            st.warning("انتظر 30 ثانية قبل إعادة الإرسال.")
         elif not OPENAI_API_KEY:
             st.error("إعداد مفتاح OpenAI غير مكتمل.")
         elif supabase is None:
             st.error("إعداد اتصال Supabase غير مكتمل.")
         else:
+            st.session_state.last_feedback = time.monotonic()
             try:
                 with st.spinner("يجري تحليل الملاحظة وحفظها..."):
                     result = analyze_with_ai(user_text, source, location)
