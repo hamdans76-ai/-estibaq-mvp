@@ -19,7 +19,7 @@ class TestPatterns(unittest.TestCase):
         row = dict(category="delivery", sentiment="negative", author_token="a", published_at=now.isoformat())
         bad = [dict(row, published_at=None), dict(row, published_at="2026-12-11T12:00:00"), dict(row, category=None)]
         self.assertEqual(patterns(bad, now), [])
-        coverage = [(now.date()-timedelta(days=i)).isoformat() for i in range(1,30)]
+        coverage = [(now.date()-timedelta(days=i)).isoformat() for i in range(30)]
         self.assertEqual(historical_alerts(bad, coverage, now), [])
 
     def test_official_not_complaint(self):
@@ -29,7 +29,7 @@ class TestPatterns(unittest.TestCase):
 
     def test_historical(self):
         now = datetime(2026,12,11,12,tzinfo=timezone.utc)
-        coverage = [(now.date()-timedelta(days=i)).isoformat() for i in range(1,30)]
+        coverage = [(now.date()-timedelta(days=i)).isoformat() for i in range(30)]
         rows = [dict(category="delivery", sentiment="negative", author_token=str(i), published_at=(now-timedelta(hours=1)).isoformat(), urgency_score=9, evidence_status="verified") for i in range(5)]
         rows += [dict(rows[i], published_at=(now-timedelta(hours=25)).isoformat()) for i in range(3)]
         self.assertEqual(historical_alerts(rows, [], now), [])
