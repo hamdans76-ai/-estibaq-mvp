@@ -11,6 +11,11 @@ class Stop(Exception): pass
 class Rerun(Exception): pass
 class State(dict):
     __setattr__ = dict.__setitem__
+    def __getattr__(self, name):
+        try:
+            return self[name]
+        except KeyError as exc:
+            raise AttributeError(name) from exc
 class Acceptance(unittest.TestCase):
     def test_login(self):
         tree = ast.parse(Path("app.py").read_text())
