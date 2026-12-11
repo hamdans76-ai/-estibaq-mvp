@@ -33,7 +33,8 @@ def patterns(rows, now=None):
 def historical_alerts(rows, covered_days, now=None):
     """Coverage dates must be independently confirmed; missing days are not zeros."""
     now = now or datetime.now(timezone.utc)
-    required = {(now.date()-timedelta(days=i)).isoformat() for i in range(1,30)}
+    now = now.astimezone(timezone.utc)
+    required = {(now.date()-timedelta(days=i)).isoformat() for i in range(30)}
     if not required.issubset(set(covered_days)):
         return []
     groups = {}
