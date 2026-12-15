@@ -4,6 +4,8 @@ def patterns(rows, now=None):
     now = now or datetime.now(timezone.utc)
     groups = {}
     for row in rows:
+        if row.get("is_test") is not False:
+            continue
         if row.get("source_type") in ("ministry_commerce", "sfda"):
             continue
         if row.get("sentiment") not in ("negative", "mixed") or not row.get("author_token"):
@@ -27,6 +29,8 @@ def historical_alerts(rows, covered_days, now=None):
         return []
     groups = {}
     for r in rows:
+        if r.get("is_test") is not False:
+            continue
         if r.get("source_type") in ("ministry_commerce","sfda") or r.get("sentiment") not in ("negative","mixed") or not r.get("author_token"):
             continue
         try:
@@ -65,7 +69,7 @@ def render(client, st):
         offset = 0
         while True:
             batch = client.table("qeu_social_monitoring").select(
-                "id,source_type,source_url,published_at,sanitized_text,author_token,category,sentiment,root_cause,confidence,urgency_score,evidence_status"
+                "id,is_test,source_type,source_url,published_at,sanitized_text,author_token,category,sentiment,root_cause,confidence,urgency_score,evidence_status"
             ).eq("is_test", test).eq("brand_name", "Qeu").order("id").range(offset, offset+499).execute().data or []
             rows.extend(batch)
             if len(batch)<500:
@@ -82,7 +86,7 @@ def render(client, st):
         st.subheader("توزيع المصادر")
         for s in sources:
             st.write(s, sum(r["source_type"] == s for r in rows))
-    alerts = patterns(rows)
+    alerts = [] if test else patterns(rows)
     st.metric("أنماط الإنذار خلال 24 ساعة", len(alerts))
     for category, count, level in alerts:
         st.warning(f"{category}: {count} حسابات مستقلة بحسب الرموز المتاحة — {'برتقالي' if level=='orange' else 'أصفر'}")
@@ -92,7 +96,7 @@ def render(client, st):
         labels = {"negative":"سلبي","positive":"إيجابي","mixed":"مختلط","neutral":"محايد"}
         counts = pd.Series([labels.get(r["sentiment"],r["sentiment"]) for r in rows]).value_counts().rename_axis("المشاعر").reset_index(name="العدد")
         st.bar_chart(counts, x="المشاعر", y="العدد")
-        frame = pd.DataFrame([{k:v for k,v in r.items() if k not in ("author_token","id")} for r in rows])
+        frame = pd.DataFrame([{k:v for k,v in r.items() if k not in ("author_token","id","is_test")} for r in rows])
         st.dataframe(frame.rename(columns={"source_type":"المصدر","source_url":"الرابط","published_at":"تاريخ النشر","sanitized_text":"النص","category":"التصنيف","sentiment":"المشاعر","root_cause":"السبب المحتمل","confidence":"الثقة","urgency_score":"الخطورة","evidence_status":"حالة الدليل"}), hide_index=True)
     else:
         st.info("لا توجد سجلات في المجموعة المختارة.")
