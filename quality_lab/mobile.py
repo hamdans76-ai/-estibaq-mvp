@@ -28,7 +28,8 @@ with sync_playwright() as p:
         page.get_by_role("button",name="إرسال الملاحظة").click()
         page.get_by_text("التحليل الخارجي معطل في نسخة التدقيق.").wait_for()
         page.screenshot(path=str(out/f"feedback-{width}.png"),full_page=True)
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2")
+        if not (page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2")):
+            raise ValueError('Lab validation failed')
         sidebar=page.get_by_test_id("stSidebar")
         toggle=page.get_by_test_id("stSidebarCollapsedControl")
         if toggle.is_visible():
