@@ -1,6 +1,6 @@
 """Isolated Arabic UI for the synthetic integrated core."""
 from datetime import datetime, timezone, timedelta
-from quality_lab.service_quality import Scope, Snapshot, WEIGHTS, measure
+from quality_lab.service_quality import Scope, Snapshot, WEIGHTS, measure, Improvement, implement, verify
 from quality_lab.core_pipeline import run
 from quality_lab.core_knowledge import Document
 
@@ -41,6 +41,20 @@ def render(st):
         d=quality['dimensions'][key]
         st.write(f"{label}: {d['favourable']}/{d['eligible']} | {d['rate']}%")
         st.progress(d['rate']/100)
+    st.subheader('الأسباب الجذرية وإجراءات التحسين')
+    st.caption('فرضيات للمراجعة وليست أسباباً مثبتة')
+    for category,count,level in result['risk']['patterns']:
+        st.write(f'{category}: {count} مشاركين | فرضية تحتاج إلى مراجعة الأدلة')
+    st.caption('مثال مستقل لمحاكاة متابعة إجراء تحسين')
+    scope=snapshot.scope
+    before=Snapshot(scope,now.date()-timedelta(days=14),now.date()-timedelta(days=7),dict(counts,on_time_resolution=(65,100)),complete)
+    case=Improvement(scope,'demo-1','مسؤول العمليات','on_time_resolution','مراجعة تأخر التوصيل',now.date()-timedelta(days=7))
+    case=implement(case,now.date()-timedelta(days=7))
+    case,outcome=verify(case,before,snapshot)
+    st.write('الإجراء: '+case.action)
+    st.write('المسؤول: '+case.owner_role)
+    st.write('أثر التحسين: '+(str(outcome['delta'])+' نقطة مئوية' if outcome['delta'] is not None else 'غير متاح'))
+    st.caption('التحسن المرصود لا يثبت العلاقة السببية')
     st.subheader('تغطية مصادر الشكاوى')
     st.write('الدعم: 5 سجلات اصطناعية مقبولة')
     st.caption('لا توجد تغطية حية مؤكدة لأي مصدر. عدد السجلات لا يمثل نسبة التغطية.')
