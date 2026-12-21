@@ -1,0 +1,29 @@
+name: Estibaq V2 weight audit
+on:
+  push:
+    branches: [feature/estibaq-ai-core-v2]
+    paths: ['.github/workflows/core-v2-weight-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python - <<'PY'
+          import json, urllib.request
+          models={'CAMeL-Lab/bert-base-arabic-camelbert-da-sentiment':'b0df630d23e5aa5f8a326017605337f6d0863ecd','BAAI/bge-m3':'5617a9f61b028005a4858fdac845db406aefb181','Ammar-alhaj-ali/arabic-MARBERT-sentiment':'db063587f876d5abcf6cdeed70648fc76a30349f','UBC-NLP/MARBERTv2':'fe88db9db8ccdb0c4e1627495f405c44a5f89066'}
+          for model,rev in models.items():
+              with urllib.request.urlopen(f'https://huggingface.co/api/models/{model}/revision/{rev}?blobs=true',timeout=20) as response:
+                  m=json.load(response)
+              files=[{'name':f['rfilename'],'size':f.get('size')} for f in m.get('siblings',[]) if f['rfilename'].lower().endswith(('.bin','.safetensors','.onnx','.h5','.pt')) or 'license' in f['rfilename'].lower()]
+              print(json.dumps({'model':model,'revision':rev,'files':files}))
+              for f in files:
+                  if f['name'].lower() in ('license','license.txt','license.md'):
+                      with urllib.request.urlopen(f"https://huggingface.co/{model}/resolve/{rev}/{f['name']}",timeout=20) as response:
+                          print(json.dumps({'model':model,'license_excerpt':response.read(4096).decode('utf-8',errors='replace')[:500]}))
+          PY
