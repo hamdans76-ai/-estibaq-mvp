@@ -1,0 +1,37 @@
+name: Estibaq V2 model baseline
+on:
+  push:
+    branches: [feature/estibaq-ai-core-v2]
+    paths:
+      - '.github/workflows/core-v2-model-baseline.yml'
+      - 'quality_lab/train_local.py'
+      - 'quality_lab/train_1000.jsonl'
+      - 'quality_lab/final_candidate.jsonl'
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install scikit-learn==1.6.1
+      - run: python -m quality_lab.train_local
+      - run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from quality_lab.hybrid import normalize
+          def load(name):
+              return [json.loads(x) for x in Path('quality_lab',name).read_text().splitlines()]
+          train=load('train_1000.jsonl')
+          test=load('final_candidate.jsonl')
+          overlap={normalize(r['text']).strip() for r in train}&{normalize(r['text']).strip() for r in test}
+          print('Normalized exact overlap:',len(overlap))
+          assert not overlap
+          PY
