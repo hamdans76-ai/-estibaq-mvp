@@ -8,11 +8,11 @@ def render(st):
     st.markdown('<style>[data-testid="stAppViewContainer"]{direction:rtl;text-align:right}</style>',unsafe_allow_html=True)
     st.title('استباق | المحرك الموحد')
     st.warning('بيانات اصطناعية فقط')
-    st.markdown(' · '.join(f'[{label}](#{anchor})' for label,anchor in [["حالة الوحدات الست","section-1"],["الإنذار المبكر","section-2"],["المعرفة المؤسسية","section-3"],["التوصيات","section-4"],["جودة الخدمات | ESQI","section-5"],["الأسباب الجذرية وإجراءات التحسين","section-6"],["الفرص التشغيلية والاستثمارية","section-7"],["تغطية مصادر الشكاوى","section-8"],["أداء النماذج في الاختبارات","section-9"],["إدارة إصدارات النماذج","section-10"]]))
+    st.markdown(' · '.join(f'[{label}](#{anchor})' for label,anchor in [["حالة الوحدات الست","section-1"],["الإنذار المبكر","section-2"],["المعرفة المؤسسية","section-3"],["التوصيات","section-4"],["جودة الخدمات | ESQI","section-5"],["الأسباب الجذرية وإجراءات التحسين","section-6"],["الفرص التشغيلية والاستثمارية","section-7"],["تغطية مصادر الشكاوى","section-8"],["أداء النماذج في الاختبارات","section-9"],["إدارة إصدارات النماذج","section-10"],["تحليل الشكاوى","section-11"]]))
     now=datetime.now(timezone.utc)
     rows=[dict(tenant='demo',is_test=True,source_type='support',source_id=str(i),
                author_token=str(i),category='التوصيل',sentiment='negative',
-               text='ماني راضي',published_at=now.isoformat()) for i in range(5)]
+               text=['ماني راضي عن التوصيل','لين متى التوصيل','يا سلام التوصيل ما وصل','زين بس التوصيل تأخر','التوصيل صار حريق'][i],published_at=now.isoformat()) for i in range(5)]
     docs=[Document('demo','demo-policy','سياسة التوصيل',frozenset({'analyst'}))]
     result=run(rows+[rows[0]],docs,'demo',{'analyst'},now,'التوصيل')
     st.metric('الشكاوى المقبولة',result['risk']['accepted'])
@@ -26,6 +26,18 @@ def render(st):
     st.subheader('الإنذار المبكر',anchor='section-2')
     for category,count,level in result['risk']['patterns']:
         st.warning(f'{category}: {count} ({level})')
+    st.subheader('تحليل الشكاوى',anchor='section-11')
+    st.caption('مؤشرات لغوية اصطناعية للمراجعة وليست أسباباً أو خطورة مؤكدة')
+    sentiment_labels={'negative':'سلبي','positive':'إيجابي','neutral':'محايد',None:'غير محسوم'}
+    status_labels={'review_mixed':'مشاعر مختلطة','review_sarcasm':'سخرية محتملة','review_implicit':'شكوى ضمنية','rule_only':'قاعدة لغوية','abstain':'غير محسوم'}
+    priority_labels={'urgent_review':'مراجعة عاجلة','review':'مراجعة','unknown':'غير محددة'}
+    category_labels={'delivery':'التوصيل','payment':'المدفوعات','support':'الدعم','technical':'تقني'}
+    st.table([{'المشاعر':sentiment_labels[item['sentiment']['sentiment']],
+               'حالة التحليل':status_labels.get(item['sentiment']['status'],'مراجعة'),
+               'الموضوع': '، '.join(category_labels[x['category']] for x in item['cause']['categories']),
+               'الأولوية':priority_labels[item['severity']['priority']],
+               'الدليل':'، '.join(x['evidence'] for x in item['cause']['categories']+item['severity']['signals'])}
+              for item in result['complaint_review']])
     st.subheader('المعرفة المؤسسية',anchor='section-3')
     for hit in result['knowledge']:
         st.write(hit['source'],hit['evidence'])
