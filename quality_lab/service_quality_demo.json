@@ -1,0 +1,141 @@
+{
+  "synthetic": true,
+  "before": {
+    "version": "ESQI-lab-0.1",
+    "synthetic": true,
+    "score": 80.0,
+    "ready_weight": 100,
+    "coverage_confirmed": true,
+    "dimensions": {
+      "csat": {
+        "weight": 25,
+        "favourable": 80,
+        "eligible": 100,
+        "rate": 80.0,
+        "status": "ready"
+      },
+      "on_time_resolution": {
+        "weight": 20,
+        "favourable": 80,
+        "eligible": 100,
+        "rate": 80.0,
+        "status": "ready"
+      },
+      "successful_service": {
+        "weight": 20,
+        "favourable": 80,
+        "eligible": 100,
+        "rate": 80.0,
+        "status": "ready"
+      },
+      "no_repeat_issue": {
+        "weight": 15,
+        "favourable": 80,
+        "eligible": 100,
+        "rate": 80.0,
+        "status": "ready"
+      },
+      "stable_service": {
+        "weight": 10,
+        "favourable": 80,
+        "eligible": 100,
+        "rate": 80.0,
+        "status": "ready"
+      },
+      "easy_service": {
+        "weight": 10,
+        "favourable": 80,
+        "eligible": 100,
+        "rate": 80.0,
+        "status": "ready"
+      }
+    }
+  },
+  "after": {
+    "version": "ESQI-lab-0.1",
+    "synthetic": true,
+    "score": 82.0,
+    "ready_weight": 100,
+    "coverage_confirmed": true,
+    "dimensions": {
+      "csat": {
+        "weight": 25,
+        "favourable": 80,
+        "eligible": 100,
+        "rate": 80.0,
+        "status": "ready"
+      },
+      "on_time_resolution": {
+        "weight": 20,
+        "favourable": 90,
+        "eligible": 100,
+        "rate": 90.0,
+        "status": "ready"
+      },
+      "successful_service": {
+        "weight": 20,
+        "favourable": 80,
+        "eligible": 100,
+        "rate": 80.0,
+        "status": "ready"
+      },
+      "no_repeat_issue": {
+        "weight": 15,
+        "favourable": 80,
+        "eligible": 100,
+        "rate": 80.0,
+        "status": "ready"
+      },
+      "stable_service": {
+        "weight": 10,
+        "favourable": 80,
+        "eligible": 100,
+        "rate": 80.0,
+        "status": "ready"
+      },
+      "easy_service": {
+        "weight": 10,
+        "favourable": 80,
+        "eligible": 100,
+        "rate": 80.0,
+        "status": "ready"
+      }
+    }
+  },
+  "decline": {
+    "delta": -15.0,
+    "level": "orange"
+  },
+  "alerts": {
+    "patterns": [
+      [
+        "delivery",
+        5,
+        "orange"
+      ]
+    ],
+    "historical": [
+      [
+        "delivery",
+        5,
+        0.11,
+        "red"
+      ]
+    ],
+    "coverage_complete": true
+  },
+  "opportunities": [
+    {
+      "category": "pickup",
+      "independent_tokens": 3,
+      "channels": 2,
+      "status": "hypothesis_requires_validation"
+    }
+  ],
+  "improvement": {
+    "status": "observed_improvement",
+    "delta": 10.0,
+    "causality_established": false,
+    "implemented_late": false
+  }
+}

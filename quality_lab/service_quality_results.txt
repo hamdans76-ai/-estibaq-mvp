@@ -1,0 +1,37 @@
+test_coverage (test_service_quality_lab.ServiceQualityTests.test_coverage) ... ok
+test_coverage_scope (test_service_quality_lab.ServiceQualityTests.test_coverage_scope) ... ok
+test_decline (test_service_quality_lab.ServiceQualityTests.test_decline) ... ok
+test_demo (test_service_quality_lab.ServiceQualityTests.test_demo) ... ok
+test_improvement (test_service_quality_lab.ServiceQualityTests.test_improvement) ... ok
+test_invalid (test_service_quality_lab.ServiceQualityTests.test_invalid) ... ok
+test_live_rejected (test_service_quality_lab.ServiceQualityTests.test_live_rejected) ... ok
+test_missing (test_service_quality_lab.ServiceQualityTests.test_missing) ... ok
+test_no_compare (test_service_quality_lab.ServiceQualityTests.test_no_compare) ... ok
+test_opportunities (test_service_quality_lab.ServiceQualityTests.test_opportunities) ... ok
+test_overlap (test_service_quality_lab.ServiceQualityTests.test_overlap) ... ok
+test_reference (test_service_quality_lab.ServiceQualityTests.test_reference) ... ok
+test_scope (test_service_quality_lab.ServiceQualityTests.test_scope) ... ok
+test_signals_isolation (test_service_quality_lab.ServiceQualityTests.test_signals_isolation) ... ok
+test_small (test_service_quality_lab.ServiceQualityTests.test_small) ... ok
+test_unequal_period (test_service_quality_lab.ServiceQualityTests.test_unequal_period) ... ok
+test_weight_sum (test_service_quality_lab.ServiceQualityTests.test_weight_sum) ... ok
+test_weighted (test_service_quality_lab.ServiceQualityTests.test_weighted) ... ok
+test_zero (test_service_quality_lab.ServiceQualityTests.test_zero) ... ok
+test_historical (test_qeu_monitoring.TestPatterns.test_historical) ... ok
+test_malformed_records (test_qeu_monitoring.TestPatterns.test_malformed_records) ... ok
+test_official_not_complaint (test_qeu_monitoring.TestPatterns.test_official_not_complaint) ... ok
+test_thresholds (test_qeu_monitoring.TestPatterns.test_thresholds) ... ok
+test_synthetic_pipeline (test_audit_integration.Integration.test_synthetic_pipeline) ... ok
+test_external_disabled (test_audit_security.Security.test_external_disabled) ... ok
+test_length (test_audit_security.Security.test_length) ... ok
+test_redaction (test_audit_security.Security.test_redaction) ... ok
+test_coverage (test_acceptance_lab.Acceptance.test_coverage) ... ok
+test_dataset (test_acceptance_lab.Acceptance.test_dataset) ... ok
+test_login (test_acceptance_lab.Acceptance.test_login) ... ok
+test_negative_controls (test_alert_false_positive.FalsePositive.test_negative_controls) ... ok
+
+----------------------------------------------------------------------
+Ran 31 tests in 0.456s
+
+OK
+Synthetic negative controls: 0/100 false red alerts
