@@ -8,8 +8,10 @@ import joblib
 def load(p): return [json.loads(x) for x in Path(p).read_text().splitlines()]
 train=load("quality_lab/train_1000.jsonl")
 test=load("quality_lab/final_candidate.jsonl")
-assert len(train)==1000 and len({r["text"] for r in train})==1000
-assert not ({r["text"] for r in train}&{r["text"] for r in test})
+if not (len(train)==1000 and len({r["text"] for r in train})==1000):
+    raise ValueError('Lab validation failed')
+if not (not ({r["text"] for r in train}&{r["text"] for r in test})):
+    raise ValueError('Lab validation failed')
 model=make_pipeline(TfidfVectorizer(analyzer="char",ngram_range=(2,5),sublinear_tf=True),LogisticRegression(max_iter=1000,class_weight="balanced",random_state=42))
 model.fit([r["text"] for r in train],[r["sentiment"] for r in train])
 gold=[r["sentiment"] for r in test]
