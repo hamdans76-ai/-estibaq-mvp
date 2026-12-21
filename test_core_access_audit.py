@@ -21,7 +21,7 @@ class AccessAuditTests(unittest.TestCase):
         self.assertEqual(self.events[0]['outcome'],'denied')
     def test_error(self):
         with self.assertRaises(TypeError):
-            self.invoke({'analyst'},roles={'admin'})
+            self.invoke({'analyst'},unexpected_option=True)
         self.assertEqual(self.events[0]['outcome'],'error')
     def test_invalid_key(self):
         self.key=b'x'
