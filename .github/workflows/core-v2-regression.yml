@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install -r requirements.txt scikit-learn
+      - run: python -m pip install -r quality_lab/requirements-core-v2-lock.txt
       - run: python -m unittest discover -v
       - run: python -m compileall -q quality_lab
 
