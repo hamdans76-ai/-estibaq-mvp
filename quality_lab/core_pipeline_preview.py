@@ -8,6 +8,7 @@ def render(st):
     st.markdown('<style>[data-testid="stAppViewContainer"]{direction:rtl;text-align:right}</style>',unsafe_allow_html=True)
     st.title('استباق | المحرك الموحد')
     st.warning('بيانات اصطناعية فقط')
+    st.markdown(' · '.join(f'[{label}](#{anchor})' for label,anchor in [["حالة الوحدات الست","section-1"],["الإنذار المبكر","section-2"],["المعرفة المؤسسية","section-3"],["التوصيات","section-4"],["جودة الخدمات | ESQI","section-5"],["الأسباب الجذرية وإجراءات التحسين","section-6"],["الفرص التشغيلية والاستثمارية","section-7"],["تغطية مصادر الشكاوى","section-8"],["أداء النماذج في الاختبارات","section-9"],["إدارة إصدارات النماذج","section-10"]]))
     now=datetime.now(timezone.utc)
     rows=[dict(tenant='demo',is_test=True,source_type='support',source_id=str(i),
                author_token=str(i),category='التوصيل',sentiment='negative',
@@ -16,21 +17,21 @@ def render(st):
     result=run(rows+[rows[0]],docs,'demo',{'analyst'},now,'التوصيل')
     st.metric('الشكاوى المقبولة',result['risk']['accepted'])
     st.metric('الشكاوى المكررة',result['intake']['duplicates'])
-    st.subheader('حالة الوحدات الست')
+    st.subheader('حالة الوحدات الست',anchor='section-1')
     st.table([{'الوحدة':name,'الحالة':status} for name,status in [
         ('NLP','قواعد تجريبية'),('Knowledge','بحث نصي افتراضي'),
         ('Risk','رصد اصطناعي'),('Quality','عينة غير كافية'),
         ('Agents','توصيات للمراجعة'),('Learning','تدريب مختبري دون اعتماد')]])
     st.caption('التغطية التاريخية غير مؤكدة؛ لا استنتاج عن الاتجاه العام')
-    st.subheader('الإنذار المبكر')
+    st.subheader('الإنذار المبكر',anchor='section-2')
     for category,count,level in result['risk']['patterns']:
         st.warning(f'{category}: {count} ({level})')
-    st.subheader('المعرفة المؤسسية')
+    st.subheader('المعرفة المؤسسية',anchor='section-3')
     for hit in result['knowledge']:
         st.write(hit['source'],hit['evidence'])
-    st.subheader('التوصيات')
+    st.subheader('التوصيات',anchor='section-4')
     st.write(result['agents'])
-    st.subheader('جودة الخدمات | ESQI')
+    st.subheader('جودة الخدمات | ESQI',anchor='section-5')
     st.caption('مثال اصطناعي مستقل عن سجلات الشكاوى أعلاه')
     complete=st.checkbox('محاكاة اكتمال التغطية',value=False)
     counts=dict(zip(WEIGHTS,[(82,100),(75,100),(90,100),(85,100),(95,100),(80,100)]))
@@ -41,7 +42,7 @@ def render(st):
         d=quality['dimensions'][key]
         st.write(f"{label}: {d['favourable']}/{d['eligible']} | {d['rate']}%")
         st.progress(d['rate']/100)
-    st.subheader('الأسباب الجذرية وإجراءات التحسين')
+    st.subheader('الأسباب الجذرية وإجراءات التحسين',anchor='section-6')
     st.caption('فرضيات للمراجعة وليست أسباباً مثبتة')
     for category,count,level in result['risk']['patterns']:
         st.write(f'{category}: {count} مشاركين | فرضية تحتاج إلى مراجعة الأدلة')
@@ -55,24 +56,24 @@ def render(st):
     st.write('المسؤول: '+case.owner_role)
     st.write('أثر التحسين: '+(str(outcome['delta'])+' نقطة مئوية' if outcome['delta'] is not None else 'غير متاح'))
     st.caption('التحسن المرصود لا يثبت العلاقة السببية')
-    st.subheader('الفرص التشغيلية والاستثمارية')
+    st.subheader('الفرص التشغيلية والاستثمارية',anchor='section-7')
     st.caption('مقترحات اصطناعية مستقلة عن الشكاوى؛ ليست إثباتاً للطلب أو الجدوى')
     suggestions=[dict(scope=scope,is_test=True,kind='suggestion',category='جدولة التوصيل',author_token=str(i),source_type=channel,published_at=now.isoformat()) for i,channel in enumerate(('support','survey','support'))]
     for opportunity in opportunities(scope,suggestions,now,{'جدولة التوصيل'}):
         st.write('الفرصة: '+opportunity['category'])
         st.write(f"المشاركون المستقلون: {opportunity['independent_tokens']} | القنوات: {opportunity['channels']}")
         st.caption('فرضية تحتاج إلى التحقق من الطلب والتكلفة والجدوى')
-    st.subheader('تغطية مصادر الشكاوى')
+    st.subheader('تغطية مصادر الشكاوى',anchor='section-8')
     st.write('الدعم: 5 سجلات اصطناعية مقبولة')
     st.caption('لا توجد تغطية حية مؤكدة لأي مصدر. عدد السجلات لا يمثل نسبة التغطية.')
     st.caption('التعلم: بانتظار بيانات مراجعة مستقلة')
-    st.subheader('أداء النماذج في الاختبارات')
+    st.subheader('أداء النماذج في الاختبارات',anchor='section-9')
     st.caption('نتائج تاريخية على 30 حالة معاد استخدامها، وليست دقة إنتاجية')
     st.table([
         {'النموذج':'TF-IDF','الدقة':'70%','Macro F1':'67.36%','استدعاء السلبي':'90%','الاعتماد':'غير معتمد'},
         {'النموذج':'CAMeLBERT','الدقة':'73.33%','Macro F1':'72.86%','استدعاء السلبي':'60%','الاعتماد':'غير معتمد'}])
     st.caption('BGE-M3: استرجاع 4 من 4 وثائق في اختبار اصطناعي؛ البحث الهجين غير معتمد إنتاجياً')
-    st.subheader('إدارة إصدارات النماذج')
+    st.subheader('إدارة إصدارات النماذج',anchor='section-10')
     st.info('التدريب والحفظ والاعتماد المختبري والاسترجاع متاحة برمجياً. لا يوجد إصدار جديد معتمد.')
 
 if __name__=='__main__':
