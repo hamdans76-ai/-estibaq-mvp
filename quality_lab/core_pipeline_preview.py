@@ -1,5 +1,6 @@
 """Isolated Arabic UI for the synthetic integrated core."""
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+from quality_lab.service_quality import Scope, Snapshot, WEIGHTS, measure
 from quality_lab.core_pipeline import run
 from quality_lab.core_knowledge import Document
 
@@ -29,7 +30,20 @@ def render(st):
         st.write(hit['source'],hit['evidence'])
     st.subheader('التوصيات')
     st.write(result['agents'])
-    st.caption('جودة الخدمات: لا توجد عينة كافية')
+    st.subheader('جودة الخدمات | ESQI')
+    st.caption('مثال اصطناعي مستقل عن سجلات الشكاوى أعلاه')
+    complete=st.checkbox('محاكاة اكتمال التغطية',value=False)
+    counts=dict(zip(WEIGHTS,[(82,100),(75,100),(90,100),(85,100),(95,100),(80,100)]))
+    snapshot=Snapshot(Scope('demo','delivery','support'),now.date()-timedelta(days=7),now.date(),counts,complete)
+    quality=measure(snapshot)
+    st.write('مؤشر ESQI: '+(str(quality['score']) if quality['score'] is not None else 'غير متاح'))
+    for key,label in zip(WEIGHTS,['رضا العملاء','الحل في الموعد','نجاح الخدمة','عدم تكرار المشكلة','استقرار الخدمة','سهولة الخدمة']):
+        d=quality['dimensions'][key]
+        st.write(f"{label}: {d['favourable']}/{d['eligible']} | {d['rate']}%")
+        st.progress(d['rate']/100)
+    st.subheader('تغطية مصادر الشكاوى')
+    st.write('الدعم: 5 سجلات اصطناعية مقبولة')
+    st.caption('لا توجد تغطية حية مؤكدة لأي مصدر. عدد السجلات لا يمثل نسبة التغطية.')
     st.caption('التعلم: بانتظار بيانات مراجعة مستقلة')
     st.subheader('أداء النماذج في الاختبارات')
     st.caption('نتائج تاريخية على 30 حالة معاد استخدامها، وليست دقة إنتاجية')
