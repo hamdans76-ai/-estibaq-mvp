@@ -1,6 +1,6 @@
 """Isolated Arabic UI for the synthetic integrated core."""
 from datetime import datetime, timezone, timedelta
-from quality_lab.service_quality import Scope, Snapshot, WEIGHTS, measure, Improvement, implement, verify
+from quality_lab.service_quality import Scope, Snapshot, WEIGHTS, measure, Improvement, implement, verify, opportunities
 from quality_lab.core_pipeline import run
 from quality_lab.core_knowledge import Document
 
@@ -55,6 +55,13 @@ def render(st):
     st.write('المسؤول: '+case.owner_role)
     st.write('أثر التحسين: '+(str(outcome['delta'])+' نقطة مئوية' if outcome['delta'] is not None else 'غير متاح'))
     st.caption('التحسن المرصود لا يثبت العلاقة السببية')
+    st.subheader('الفرص التشغيلية والاستثمارية')
+    st.caption('مقترحات اصطناعية مستقلة عن الشكاوى؛ ليست إثباتاً للطلب أو الجدوى')
+    suggestions=[dict(scope=scope,is_test=True,kind='suggestion',category='جدولة التوصيل',author_token=str(i),source_type=channel,published_at=now.isoformat()) for i,channel in enumerate(('support','survey','support'))]
+    for opportunity in opportunities(scope,suggestions,now,{'جدولة التوصيل'}):
+        st.write('الفرصة: '+opportunity['category'])
+        st.write(f"المشاركون المستقلون: {opportunity['independent_tokens']} | القنوات: {opportunity['channels']}")
+        st.caption('فرضية تحتاج إلى التحقق من الطلب والتكلفة والجدوى')
     st.subheader('تغطية مصادر الشكاوى')
     st.write('الدعم: 5 سجلات اصطناعية مقبولة')
     st.caption('لا توجد تغطية حية مؤكدة لأي مصدر. عدد السجلات لا يمثل نسبة التغطية.')
