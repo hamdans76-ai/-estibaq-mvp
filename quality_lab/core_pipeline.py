@@ -1,6 +1,8 @@
 """Synthetic integration of six modules; no external calls."""
 from quality_lab.core_intake import deduplicate
 from quality_lab.core_nlp import analyze
+from quality_lab.core_cause import classify
+from quality_lab.core_severity import assess_text
 from quality_lab.core_knowledge import retrieve
 from quality_lab.core_hybrid_retrieval import search
 from quality_lab.core_risk import assess
@@ -17,6 +19,7 @@ def run(rows, documents, tenant, roles, now, query='', snapshot=None, *, encoder
     selected = intake['rows']
     return {'synthetic':True, 'intake':{k:v for k,v in intake.items() if k!='rows'},
             'nlp':[analyze(r.get('text')) for r in selected],
+            'complaint_review':[{'sentiment':analyze(r.get('text')), 'cause':classify(r.get('text')), 'severity':assess_text(r.get('text'))} for r in selected],
             'knowledge':retrieve(documents,query,tenant,roles) if encoder is None else search(documents,query,tenant,roles,encoder),
             'knowledge_mode':'lexical' if encoder is None else 'hybrid_experimental',
             'risk':assess(selected,tenant,now),
