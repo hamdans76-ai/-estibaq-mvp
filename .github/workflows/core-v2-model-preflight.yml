@@ -1,0 +1,27 @@
+name: Estibaq V2 model preflight
+on:
+  push:
+    branches: [feature/estibaq-ai-core-v2]
+    paths: ['.github/workflows/core-v2-model-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python - <<'PY'
+          import json, urllib.request
+          models=['CAMeL-Lab/bert-base-arabic-camelbert-da-sentiment','Ammar-alhaj-ali/arabic-MARBERT-sentiment','UBC-NLP/MARBERTv2','humain-ai/ALLaM-7B-Instruct-preview','Qwen/Qwen2.5-7B-Instruct','BAAI/bge-m3']
+          for model in models:
+              try:
+                  with urllib.request.urlopen('https://huggingface.co/api/models/'+model+'?blobs=true',timeout=20) as response:
+                      m=json.load(response)
+                  print(json.dumps({'model':model,'revision':m.get('sha'),'license':(m.get('cardData') or {}).get('license'),'gated':m.get('gated'),'task':m.get('pipeline_tag'),'safetensors_bytes':sum(f.get('size') or 0 for f in m.get('siblings',[]) if f['rfilename'].endswith('.safetensors'))}))
+              except Exception as e:
+                  print(json.dumps({'model':model,'status':'metadata_unavailable','error':str(e)}))
+          PY
