@@ -15,6 +15,12 @@ def render(st):
     result=run(rows+[rows[0]],docs,'demo',{'analyst'},now,'التوصيل')
     st.metric('الشكاوى المقبولة',result['risk']['accepted'])
     st.metric('الشكاوى المكررة',result['intake']['duplicates'])
+    st.subheader('حالة الوحدات الست')
+    st.table([{'الوحدة':name,'الحالة':status} for name,status in [
+        ('NLP','قواعد تجريبية'),('Knowledge','بحث نصي افتراضي'),
+        ('Risk','رصد اصطناعي'),('Quality','عينة غير كافية'),
+        ('Agents','توصيات للمراجعة'),('Learning','تدريب مختبري دون اعتماد')]])
+    st.caption('التغطية التاريخية غير مؤكدة؛ لا استنتاج عن الاتجاه العام')
     st.subheader('الإنذار المبكر')
     for category,count,level in result['risk']['patterns']:
         st.warning(f'{category}: {count} ({level})')
