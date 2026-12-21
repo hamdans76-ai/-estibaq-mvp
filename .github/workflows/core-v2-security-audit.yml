@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m venv /tmp/estibaq-audit
-      - run: /tmp/estibaq-audit/bin/pip install -r requirements.txt scikit-learn
+      - run: /tmp/estibaq-audit/bin/pip install -r quality_lab/requirements-core-v2-lock.txt
       - run: /tmp/estibaq-audit/bin/pip freeze > /tmp/estibaq-resolved.txt
       - run: cat /tmp/estibaq-resolved.txt
       - run: pip install pip-audit==2.10.1 bandit==1.9.4
