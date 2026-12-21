@@ -14,7 +14,7 @@ def render(st):
     docs=[Document('demo','demo-policy','سياسة التوصيل',frozenset({'analyst'}))]
     result=run(rows+[rows[0]],docs,'demo',{'analyst'},now,'التوصيل')
     st.metric('الشكاوى المقبولة',result['risk']['accepted'])
-    st.metric('الشكاوى المكررة',result['risk']['duplicates'])
+    st.metric('الشكاوى المكررة',result['intake']['duplicates'])
     st.subheader('الإنذار المبكر')
     for category,count,level in result['risk']['patterns']:
         st.warning(f'{category}: {count} ({level})')
