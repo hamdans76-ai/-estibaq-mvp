@@ -1,0 +1,48 @@
+name: Estibaq V2 BGE retrieval evaluation
+on:
+  push:
+    branches: [feature/estibaq-ai-core-v2]
+    paths: ['.github/workflows/core-v2-bge-eval.yml']
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TORCH_FORCE_WEIGHTS_ONLY_LOAD: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install transformers==4.56.2 sentencepiece
+      - run: |
+          python - <<'PY'
+          import json, torch
+          from transformers import AutoModel, AutoTokenizer
+          from quality_lab.core_knowledge import Document, retrieve
+          from quality_lab.core_semantic import retrieve_semantic
+          model='BAAI/bge-m3'
+          rev='5617a9f61b028005a4858fdac845db406aefb181'
+          tok=AutoTokenizer.from_pretrained(model,revision=rev,trust_remote_code=False)
+          net=AutoModel.from_pretrained(model,revision=rev,trust_remote_code=False,weights_only=True,use_safetensors=False).eval()
+          def encode(texts):
+              inputs=tok(texts,padding=True,truncation=True,max_length=256,return_tensors='pt')
+              with torch.inference_mode():
+                  return net(**inputs).last_hidden_state[:,0].tolist()
+          docs=[Document('a',k,v,frozenset({'analyst'})) for k,v in [('refund','استرداد المبلغ خلال سبعة أيام عمل'),('delivery','تسليم الشحنة خلال يومين'),('password','إعادة تعيين كلمة المرور عبر البريد'),('complaint','تصعيد البلاغ إلى مشرف الدعم')]]
+          docs.append(Document('b','foreign','كيف أرجع فلوسي',frozenset({'analyst'})))
+          cases=[('كيف أرجع فلوسي','refund'),('متى يوصل طلبي','delivery'),('نسيت الرقم السري','password'),('أبي أكلم المسؤول عن شكواي','complaint')]
+          for name,fn in [('lexical',lambda q:retrieve(docs,q,'a',{'analyst'},3)),('dense',lambda q:retrieve_semantic(docs,q,'a',{'analyst'},encode,3))]:
+              ranks=[]
+              for q,gold in cases:
+                  hits=fn(q)
+                  assert all(h['source']!='foreign' for h in hits)
+                  ranks.append(next((i for i,h in enumerate(hits,1) if h['source']==gold),0))
+              print(json.dumps(dict(mode=name,n=len(cases),recall_at_1=sum(r==1 for r in ranks)/len(ranks),recall_at_3=sum(r>0 for r in ranks)/len(ranks),mrr=sum(1/r if r else 0 for r in ranks)/len(ranks),ranks=ranks,status='synthetic_diagnostic')))
+          PY
