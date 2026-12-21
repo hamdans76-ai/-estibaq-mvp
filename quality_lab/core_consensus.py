@@ -4,8 +4,8 @@ LABELS=frozenset(('negative','neutral','positive'))
 
 def decide(text, local_label, camel_label):
     rule=analyze(text)
-    if rule['status']=='review_mixed':
-        return dict(sentiment=None,status='review_mixed',priority='high' if 'negative' in (local_label,camel_label) else 'normal')
+    if rule['status'] in ('review_mixed','review_sarcasm','review_implicit'):
+        return dict(sentiment=None,status=rule['status'],priority='high' if 'negative' in (local_label,camel_label) else 'normal')
     if not isinstance(text,str) or not text.strip() or len(text)>2000:
         return dict(sentiment=None,status='invalid_input',priority='normal')
     labels=(local_label,camel_label)
