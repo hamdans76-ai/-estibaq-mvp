@@ -2,12 +2,13 @@
 from quality_lab.core_intake import deduplicate
 from quality_lab.core_nlp import analyze
 from quality_lab.core_knowledge import retrieve
+from quality_lab.core_hybrid_retrieval import search
 from quality_lab.core_risk import assess
 from quality_lab.core_agents import propose
 from quality_lab.service_quality import measure
 from quality_lab.core_learning import evaluate_candidate
 
-def run(rows, documents, tenant, roles, now, query='', snapshot=None):
+def run(rows, documents, tenant, roles, now, query='', snapshot=None, *, encoder=None):
     if not isinstance(roles,(set,frozenset)) or 'analyst' not in roles:
         raise PermissionError('analyst required')
     if snapshot is not None and snapshot.scope.tenant != tenant:
@@ -16,7 +17,8 @@ def run(rows, documents, tenant, roles, now, query='', snapshot=None):
     selected = intake['rows']
     return {'synthetic':True, 'intake':{k:v for k,v in intake.items() if k!='rows'},
             'nlp':[analyze(r.get('text')) for r in selected],
-            'knowledge':retrieve(documents,query,tenant,roles),
+            'knowledge':retrieve(documents,query,tenant,roles) if encoder is None else search(documents,query,tenant,roles,encoder),
+            'knowledge_mode':'lexical' if encoder is None else 'hybrid_experimental',
             'risk':assess(selected,tenant,now),
             'quality':measure(snapshot) if snapshot is not None else None,
             'agents':propose(selected,tenant,roles,now),
