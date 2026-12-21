@@ -13,7 +13,7 @@ for model in models:
     try:
         clf=pipeline("sentiment-analysis",model=model,device=-1,trust_remote_code=False)
         pred=[x["label"].lower() for x in clf([r["text"] for r in rows],batch_size=8,truncation=True)]
-        if not (set(pred)<= {"positive","negative","neutral"},set(pred)):
+        if not set(pred)<= {"positive","negative","neutral"}:
             raise ValueError('Lab validation failed')
         gold=[r["sentiment"] for r in rows]
         hp=[hybrid(r["text"],p) for r,p in zip(rows,pred)]
