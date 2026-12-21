@@ -1,0 +1,42 @@
+name: Estibaq V2 CAMeLBERT evaluation
+on:
+  push:
+    branches: [feature/estibaq-ai-core-v2]
+    paths: ['.github/workflows/core-v2-camel-eval.yml']
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      TORCH_FORCE_WEIGHTS_ONLY_LOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install transformers==4.56.2 scikit-learn==1.6.1
+      - run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from transformers import AutoTokenizer, AutoModelForSequenceClassification, pipeline
+          from sklearn.metrics import classification_report, accuracy_score
+          from quality_lab.hybrid import hybrid
+          model='CAMeL-Lab/bert-base-arabic-camelbert-da-sentiment'
+          revision='b0df630d23e5aa5f8a326017605337f6d0863ecd'
+          tokenizer=AutoTokenizer.from_pretrained(model,revision=revision,trust_remote_code=False)
+          classifier=AutoModelForSequenceClassification.from_pretrained(model,revision=revision,trust_remote_code=False,weights_only=True,use_safetensors=False)
+          clf=pipeline('text-classification',model=classifier,tokenizer=tokenizer,device=-1)
+          rows=[json.loads(x) for x in Path('quality_lab/final_candidate.jsonl').read_text().splitlines()]
+          gold=[r['sentiment'] for r in rows]
+          pred=[x['label'].lower() for x in clf([r['text'] for r in rows],batch_size=8,truncation=True)]
+          assert set(pred)<= {'positive','negative','neutral'}
+          for name,p in [('raw',pred),('hybrid',[hybrid(r['text'],v) for r,v in zip(rows,pred)])]:
+              print(json.dumps({'model':model,'mode':name,'n':len(rows),'accuracy':accuracy_score(gold,p),'report':classification_report(gold,p,labels=['negative','neutral','positive'],output_dict=True,zero_division=0),'status':'reused_diagnostic_holdout'}))
+          PY
