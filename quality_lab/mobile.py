@@ -1,12 +1,18 @@
 from pathlib import Path
 import time
-from urllib.request import urlopen
+from http.client import HTTPConnection
 for attempt in range(60):
+    connection=HTTPConnection('127.0.0.1',8501,timeout=2)
     try:
-        urlopen('http://127.0.0.1:8501/_stcore/health',timeout=2).close()
-        break
+        connection.request('GET','/_stcore/health')
+        with connection.getresponse() as response:
+            if response.status==200:
+                break
     except OSError:
-        time.sleep(1)
+        pass
+    finally:
+        connection.close()
+    time.sleep(1)
 else:
     raise RuntimeError('Streamlit did not start')
 from playwright.sync_api import sync_playwright
