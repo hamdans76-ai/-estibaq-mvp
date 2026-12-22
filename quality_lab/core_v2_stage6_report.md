@@ -90,3 +90,28 @@ Branch: `feature/estibaq-ai-core-v2`. This stage is experimental and does not au
 - [Security 51025660348](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51025660348): dependency gate failed on Pillow 13.0.0 CVE-2026-137940; static scan reported no issues. Do not bypass.
 - No new actual BGE execution was necessary for this preparation-only change. The previous verified BGE known-case run 51024279871 remains historical, not independent performance. No real samples were ingested, no labels independently reviewed and no paid calls. Main remained f04baefec3853bc1c00f9bada1516f1b23bdaca0.
 - [Source candidate inventory](core_v2_stage6_source_candidates.md) records research materials and limitations; none constitutes an admitted holdout. A documented source permission, appropriate handling environment and independent human reviewers are still required.
+
+
+## External general Arabic STS diagnostic — verified 25089c38efbd1e75e263590ec91a849b3db54f8e
+Publisher: [SILMA dataset card](https://huggingface.co/datasets/silma-ai/silma-arabic-english-sts-dataset-v1.0), publisher-declared Apache-2.0, general Arabic sentence pairs with similarity scores. Card describes human-annotated scores, but Arabic-side human review/provenance and model pretraining overlap are not independently verified. Not Saudi customer data, same-operational-issue labels, ranked retrieval or qualifying Estibaq independent human holdout. No training, no raw texts committed, no production or paid services.
+
+Actual [external BGE diagnostic 51086160397](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51086160397/job/157743805956):
+- Source revision [18856908c58bc3779ad089ec327093c8761d2523](https://huggingface.co/datasets/silma-ai/silma-arabic-english-sts-dataset-v1.0/commit/18856908c58bc3779ad089ec327093c8761d2523), Arabic-Arabic parquet, published SHA256 1f6f56b25a9611917e5826ff07bbacbc773039612384ea42f7e53134b0c5e274 verified, bytes 1,028,253. Actual rows 11,512; 144 normalized identical-text rows, 5,668 duplicate rows (including reversed), 128 conflicting rows excluded; 5,572 eligible unique pairs across bins. Checked 1,318 normalized prior texts from named local corpora and inline earlier BGE challenge; no exact prior overlap reported. This does not establish absence of near paraphrase or BGE pretraining contamination.
+- Deterministic 50 pairs per fixed score bin, 250 total with 500 distinct normalized sentences; 3 skipped due to already selected text. Selection digest c09fa3bff3313cd9000f639e245eedc452c2542a9983e87728fc4dfd4fd4d320. Bins eligible 886,859,959,1564,1304, sampled 50 each. Stratified sample, not natural-frequency population.
+- BAAI/bge-m3 revision 694b61558aea4ae2512ed8d0e189d5cf8adc2259, exact SHA256 993b2248881724788dcab8c644a91dfd63584b6e5604ff2037cb5541e1e38e7e verified; weight bytes 2,271,064,456; 1,024 embedding dimensions. No paid inference, fixed max token length 256. CPU job measured total 77.768 s including downloads and setup, peak RSS 3,072,772 KiB (not per-request latency).
+- Fixed gold/prediction thresholds 0.8; 50 gold positives and 200 negatives. Token Jaccard, cosine, 50/50 Jaccard + nonnegative cosine; score fusion here is distinct from retrieval reciprocal rank fusion. No threshold tuning or training.
+
+| Pair score | Pearson | Spearman | TP | FP | TN | FN | Precision | Recall | F1 | Accuracy |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Lexical | .570496 | .590415 | 0 | 1 | 199 | 50 | 0 | 0 | 0 | .796 |
+| BGE-M3 | .716686 | .724427 | 33 | 46 | 154 | 17 | .417722 | .660000 | .511628 | .748 |
+| Fixed score hybrid | .680520 | .691349 | 5 | 4 | 196 | 45 | .555556 | .100000 | .169492 | .804 |
+
+Dense had the best correlation and F1 under this fixed threshold, but 46 false flags and 17 missed high-score pairs. Hybrid higher accuracy reflects dominant negative class and low recall; majority-negative baseline accuracy 80%, F1 0. Do not infer hybrid superiority from accuracy or calibrate on this already observed sample and re-label as independent. General STS metrics not complaint matching accuracy or retrieval R@k. Original independent Saudi pairs added: 0; documented 0/200 unchanged. No actual dissertation import.
+
+Other actual evidence:
+- Local 15/15 synthetic code-contract unit tests, compileall passed.
+- [Regression 51086160153](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51086160153/job/157743812623): 601 executions, 596 distinct identifiers, all passed, 12.607 s.
+- [Browser 51086160506](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51086160506/job/157743807266) previous lab preview passed desktop 1280x800 and mobile 390x844.
+- [Security 51086160010](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51086160010/job/157743804136): Bandit 0 low/medium/high, one known Pillow 13.0.0 CVE-2026-137940 fails dependency audit; no suppression.
+- Main verified unchanged f04baefec3853bc1c00f9bada1516f1b23bdaca0. Stage 6/G remain unapproved. Next: actual independent reviewer pipeline with authorized Saudi complaint-specific pairs; if testing thresholds, reserve separately unseen data with text/group disjointness and keep current result immutable.

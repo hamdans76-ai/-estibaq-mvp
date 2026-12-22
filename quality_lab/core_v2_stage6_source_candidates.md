@@ -12,3 +12,5 @@ No dataset downloaded, no texts committed, no permission inferred. Reported coun
 Next: seek authorization for anonymized real records or a genuinely independent human-authored synthetic sample of at least 200 pairs. Use a private review environment, provenance evidence, two independent reviewers and adjudication. The actual reviewed evaluation size remains zero.
 
 Research-to-function traceability: [Arabic research application note](core_v2_research_application_ar.md). The UTA abstract page explicitly lists CC BY-NC-SA 4.0 for the dissertation; that is not an authorization to use its underlying tweets commercially. No original data ingested.
+
+- [SILMA Arabic-English STS](https://huggingface.co/datasets/silma-ai/silma-arabic-english-sts-dataset-v1.0): now actually downloaded in isolated GitHub Actions at fixed revision, publisher-declared Apache-2.0, 11,512 Arabic-Arabic source rows and 250 selected general sentence similarity pairs. See Stage 6 report, external diagnostic 51086160397. No raw text committed; not Saudi complaint data nor qualifying independent human-reviewed pairs, no training. Arabic annotation provenance and model overlap remain unverified.
