@@ -41,3 +41,15 @@ class QualityPreviewTests(unittest.TestCase):
         for label in ('نمط منتشر عبر الأيام والرموز: مرشح للمراجعة فقط','ارتفاع الحجم فقط: لا يستوفي شروط الفرز',
                       'تكرار من رمز واحد: لا يستوفي شروط الفرز','تجمع في يوم واحد: لا يستوفي شروط الفرز'):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
+
+    def test_case_lifecycle_preview(self):
+        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        self.assertEqual(len(app.exception),0)
+        self.assertTrue(any('متابعة الحالة: بانتظار اكتمال التغطية' in m.value for m in app.markdown))
+        app.checkbox[0].check().run()
+        self.assertEqual(len(app.exception),0)
+        for label in ('زمن الاستجابة الأولية: 2.0 ساعة','زمن تنفيذ الإجراء: 24.0 ساعة',
+                      'معدل الشكاوى قبل الإجراء وبعده: 11.43 ← 2.86 لكل 1000 معاملة',
+                      'زمن المتابعة حتى الإغلاق: 218.0 ساعة','حالة المتابعة: إغلاق بمحاكاة مراجعة بشرية',
+                      'ارتفاع المعدل: الحالة تحتاج إلى متابعة','نقص تغطية المتابعة: الإغلاق محظور'):
+            self.assertTrue(any(label in m.value for m in app.markdown),label)

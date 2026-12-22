@@ -4,6 +4,7 @@ from quality_lab.service_quality import WEIGHTS, Improvement, implement, verify,
 from quality_lab.core_coverage_demo import scenario, volume_scenario
 from quality_lab.core_exposure_compare import compare_exposure
 from quality_lab.core_alert_demo import run_example
+from quality_lab.core_case_demo import example_timeline
 from quality_lab.core_pipeline import run
 from quality_lab.core_knowledge import Document
 
@@ -143,6 +144,25 @@ def render(st):
             state='مرشح للمراجعة فقط' if review['review_candidates'] else 'لا يستوفي شروط الفرز'
             st.write(f'{label}: {state}')
     st.caption('الرموز المختلفة ليست إثباتًا لأشخاص مستقلين. لا يعد الفرز إثباتًا للتصاعد أو الخطورة.')
+    st.markdown('#### متابعة حالة التصاعد')
+    st.caption('محاكاة لسجل حالة واحدة، من الفرز إلى التحقق بعد سبعة أيام مكتملة.')
+    lifecycle=example_timeline(now.date(),complete=complete)
+    if lifecycle['state']=='screening_blocked':
+        st.write('متابعة الحالة: بانتظار اكتمال التغطية')
+    else:
+        st.write(f"زمن الاستجابة الأولية: {lifecycle['response_hours']} ساعة")
+        st.write(f"زمن تنفيذ الإجراء: {lifecycle['assignment_to_implementation_hours']} ساعة")
+        st.write(f"معدل الشكاوى قبل الإجراء وبعده: {lifecycle['baseline_rate']} ← {lifecycle['followup_rate']} لكل 1000 معاملة")
+        st.write(f"زمن المتابعة حتى الإغلاق: {lifecycle['detection_to_closure_hours']} ساعة")
+        if lifecycle['state']=='reviewed_closed':
+            st.write('حالة المتابعة: إغلاق بمحاكاة مراجعة بشرية')
+        worsening=example_timeline(now.date(),followup='increase')
+        missing=example_timeline(now.date(),followup='missing')
+        if worsening['state']=='needs_followup':
+            st.write('ارتفاع المعدل: الحالة تحتاج إلى متابعة')
+        if missing['state']=='implemented':
+            st.write('نقص تغطية المتابعة: الإغلاق محظور')
+    st.caption('بيانات اصطناعية، لا إجراء أو مراجعة بشرية فعلية، ولا استنتاج سببي.')
     st.caption('التعلم: بانتظار بيانات مراجعة مستقلة')
     st.subheader('أداء النماذج في الاختبارات',anchor='section-9')
     st.caption('نتائج تاريخية على 30 حالة معاد استخدامها، وليست دقة إنتاجية')

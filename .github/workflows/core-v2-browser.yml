@@ -44,6 +44,7 @@ jobs:
                   print(f'resolution request visible {width}x{height}')
                   page.get_by_role("link",name="تغطية مصادر الشكاوى",exact=True).click()
                   expect(page.get_by_text("أيام التغطية المكتملة: 6/7",exact=True)).to_be_visible()
+                  expect(page.get_by_text("متابعة الحالة: بانتظار اكتمال التغطية",exact=True)).to_be_visible()
                   page.get_by_role("link",name="جودة الخدمات | ESQI",exact=True).click()
                   page.get_by_text("محاكاة اكتمال التغطية",exact=True).click()
                   expect(page.get_by_text("مؤشر ESQI: 83.75",exact=True)).to_be_visible(timeout=20000)
@@ -57,6 +58,12 @@ jobs:
                   expect(page.get_by_text("ارتفاع الحجم فقط: لا يستوفي شروط الفرز",exact=True)).to_be_visible()
                   expect(page.get_by_text("تكرار من رمز واحد: لا يستوفي شروط الفرز",exact=True)).to_be_visible()
                   expect(page.get_by_text("تجمع في يوم واحد: لا يستوفي شروط الفرز",exact=True)).to_be_visible()
+                  for message in ["زمن الاستجابة الأولية: 2.0 ساعة","زمن تنفيذ الإجراء: 24.0 ساعة",
+                                  "معدل الشكاوى قبل الإجراء وبعده: 11.43 ← 2.86 لكل 1000 معاملة",
+                                  "زمن المتابعة حتى الإغلاق: 218.0 ساعة","حالة المتابعة: إغلاق بمحاكاة مراجعة بشرية",
+                                  "ارتفاع المعدل: الحالة تحتاج إلى متابعة","نقص تغطية المتابعة: الإغلاق محظور"]:
+                      expect(page.get_by_text(message,exact=True)).to_be_visible()
+                  print(f'case lifecycle passed {width}x{height}')
                   print(f'evidence review screening passed {width}x{height}')
                   print(f'exposure comparison passed {width}x{height}')
                   print(f'coverage scenario passed {width}x{height}')

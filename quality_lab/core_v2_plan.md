@@ -33,3 +33,7 @@ Add a descriptive comparison of adjacent equally long completed periods within o
 
 ## Stage G continuation: evidence-linked review screen
 Use two completed UTC weeks in one authorized synthetic tenant/service/channel, reconcile accepted metadata rows with daily complaint counts, and require adequate transaction exposure, absolute and relative rate growth, multiple days and distributed author tokens before a review-only candidate. Fixed lab heuristics, not calibrated probabilities. No semantics/urgency claims or automatic notification, no production risk changes. See Stage 7 report for evidence.
+
+
+## Stage G continuation: review-case lifecycle
+Open a synthetic scoped case only from the evidence-linked review result, record acknowledgement/assignment/implementation, verify a completed seven-day post-action period, and permit separate explicit closure only after an observed decrease. Retain blocked and non-decreasing cases; do not infer causality or perform external actions. Reuse the in-memory HMAC chain with caller-held trusted checkpoint; caller authentication and durable evidence storage are not provided. See Stage 7 report for verified results.
