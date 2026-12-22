@@ -31,3 +31,13 @@ class QualityPreviewTests(unittest.TestCase):
         self.assertTrue(any('عدد سجلات الشكاوى: 12 ← 16' in m.value for m in app.markdown))
         self.assertTrue(any('المعدل لكل 1000 معاملة: 12.0 ← 8.0' in m.value for m in app.markdown))
         self.assertTrue(any('ارتفاع عدد الشكاوى لا يعني ارتفاع معدلها' in m.value for m in app.info))
+
+    def test_evidence_linked_review_screen(self):
+        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        self.assertEqual(len(app.exception),0)
+        self.assertTrue(any('نمط منتشر عبر الأيام والرموز: التقييم متوقف لنقص التغطية' in m.value for m in app.markdown))
+        app.checkbox[0].check().run()
+        self.assertEqual(len(app.exception),0)
+        for label in ('نمط منتشر عبر الأيام والرموز: مرشح للمراجعة فقط','ارتفاع الحجم فقط: لا يستوفي شروط الفرز',
+                      'تكرار من رمز واحد: لا يستوفي شروط الفرز','تجمع في يوم واحد: لا يستوفي شروط الفرز'):
+            self.assertTrue(any(label in m.value for m in app.markdown),label)

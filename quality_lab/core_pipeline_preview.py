@@ -3,6 +3,7 @@ from datetime import datetime, timezone, timedelta
 from quality_lab.service_quality import WEIGHTS, Improvement, implement, verify, opportunities
 from quality_lab.core_coverage_demo import scenario, volume_scenario
 from quality_lab.core_exposure_compare import compare_exposure
+from quality_lab.core_alert_demo import run_example
 from quality_lab.core_pipeline import run
 from quality_lab.core_knowledge import Document
 
@@ -130,6 +131,18 @@ def render(st):
         if volume['direction_conflict']:
             st.info('ارتفاع عدد الشكاوى لا يعني ارتفاع معدلها')
     st.caption('مقارنة وصفية اصطناعية للمراجعة فقط، لا تحدد الأهمية الإحصائية ولا تطلق إنذارًا.')
+    st.markdown('#### فرز مؤشرات التصاعد للمراجعة')
+    st.caption('محاكاة مستقلة لأسبوعين مكتملين داخل قناة واحدة؛ لا تصدر إنذارات.')
+    probes=[('نمط منتشر عبر الأيام والرموز','spread'),('ارتفاع الحجم فقط','volume'),
+            ('تكرار من رمز واحد','single_token'),('تجمع في يوم واحد','single_day')]
+    for label,kind in probes:
+        review=run_example(now.date(),kind,complete=complete)
+        if review["status"]=="blocked":
+            st.write(f'{label}: التقييم متوقف لنقص التغطية')
+        else:
+            state='مرشح للمراجعة فقط' if review['review_candidates'] else 'لا يستوفي شروط الفرز'
+            st.write(f'{label}: {state}')
+    st.caption('الرموز المختلفة ليست إثباتًا لأشخاص مستقلين. لا يعد الفرز إثباتًا للتصاعد أو الخطورة.')
     st.caption('التعلم: بانتظار بيانات مراجعة مستقلة')
     st.subheader('أداء النماذج في الاختبارات',anchor='section-9')
     st.caption('نتائج تاريخية على 30 حالة معاد استخدامها، وليست دقة إنتاجية')

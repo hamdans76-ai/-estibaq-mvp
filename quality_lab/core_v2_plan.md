@@ -30,3 +30,6 @@ Completed LUB sarcasm follow-up: core_v2_lub_sarcasm_report.md. Class weighting/
 
 ## Stage G continuation: exposure-adjusted period comparison
 Add a descriptive comparison of adjacent equally long completed periods within one tenant/service/channel. Unknown exposure or zero transactions blocks rates; count/rate direction differences are explicit, not risk alerts. Synthetic volume reversal illustrates why counts alone cannot establish worsening quality. Preserve ESQI weights, historical alert thresholds, independent-review/security gates and production unchanged.
+
+## Stage G continuation: evidence-linked review screen
+Use two completed UTC weeks in one authorized synthetic tenant/service/channel, reconcile accepted metadata rows with daily complaint counts, and require adequate transaction exposure, absolute and relative rate growth, multiple days and distributed author tokens before a review-only candidate. Fixed lab heuristics, not calibrated probabilities. No semantics/urgency claims or automatic notification, no production risk changes. See Stage 7 report for evidence.
