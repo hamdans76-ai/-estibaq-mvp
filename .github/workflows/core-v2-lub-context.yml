@@ -1,0 +1,34 @@
+name: Estibaq V2 LUB context research
+on:
+  push:
+    branches: [feature/estibaq-ai-core-v2]
+    paths: ['.github/workflows/core-v2-lub-context.yml','quality_lab/core_lub_context.py','test_core_lub_context.py']
+permissions:
+  contents: read
+jobs:
+  context-research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TORCH_FORCE_WEIGHTS_ONLY_LOAD: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install transformers==4.56.2 sentencepiece scikit-learn==1.9.1
+      - run: python -m unittest test_core_lub_context -v
+      - name: Download pinned publisher CSV and run isolated comparison
+        run: |
+          umask 077
+          curl --fail --location --silent --show-error --max-time 60 --max-filesize 2000000 'https://huggingface.co/datasets/NABA-AI/LUB-Saudi-Arabic-Intent/resolve/7aed5acc46227200dac1765cde5f9026c34a2ff6/LUB-Saudi-Arabic-Intent.csv' -o /tmp/estibaq-lub.csv
+          python -m quality_lab.core_lub_context /tmp/estibaq-lub.csv --bge
+      - name: Remove temporary research data
+        if: always()
+        run: rm -f /tmp/estibaq-lub.csv

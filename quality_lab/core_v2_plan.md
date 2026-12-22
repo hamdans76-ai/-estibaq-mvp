@@ -20,3 +20,6 @@ Coverage dashboard, evidence-linked alerts, complaint deduplication, audit trail
 
 ## Stage G: provisional next-stage development (2026-12-22)
 The project continuity roadmap identifies G as coverage-denominator-linked ESQI, dashboard/mobile, government and retail scenarios. User requested proceeding with the next stage while Stage 6's independent review/security gates remain pending. Build the synthetic coverage-ledger and preview only; no formal Stage 6 closure or release. See core_v2_stage7_report.md. No numbered Stage 8/9 scope inferred beyond the continuity roadmap.
+
+## Stage G companion research: contextual Saudi complaints
+Research-only LUB V2, publisher CSV CC BY 4.0, pinned revision 7aed5acc46227200dac1765cde5f9026c34a2ff6. Evaluate both source-version holdout directions after normalized and near-overlap exclusions; compare text-only, context-only and combined features with lexical and frozen BGE-M3. No actual-risk prediction or approval; synthetic labels do not count as independently human-reviewed pairs. See the LUB research workflow for execution evidence.
