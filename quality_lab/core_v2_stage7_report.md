@@ -39,3 +39,21 @@ Verified actual CI:
 - [Browser 51054571505](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51054571505/job/157634970645): Chromium 1280x800 and 390x844; new comparison, volume reversal, existing navigation, prior coverage and no horizontal overflow passed.
 - [Security 51054571464](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51054571464/job/157634970309): Bandit 0 low/medium/high; dependency audit failed one known Pillow 13.0.0 CVE-2026-137940; no bypass.
 - [LUB sarcasm diagnostic](core_v2_lub_sarcasm_report.md) completed; no model approved for auto-escalation. Independent reviewed pairs 0/200. No production/paid services.
+
+## Evidence-linked escalation review screen — verified 135b2d071e9afe0e10f92a122440db54714b1680
+Implemented core_alert_review.py/core_alert_demo.py and isolated preview. Two adjacent completed UTC weeks in one tenant/service/channel; no cross-channel aggregate. Scope checked before consuming records. Full ledger and transaction exposure, minimum 100 transactions each period; reconcile accepted scoped complaint metadata against every daily ledger count. Reject conflicts on projected complaint metadata, invalid IDs/categories/UTC dates, disregard foreign scope/live rows, exact duplicate metadata counted once. Unknown category explicitly None and counts toward reconciliation; unknown author token disqualifies that category's review candidate. No raw text, author tokens, or source IDs in output, no reliance on unverified urgency/sentiment.
+
+Fixed experimental heuristic: >=5 current records, >=2 records/1000 absolute growth, >=2x earlier rate or nonzero when prior count zero, >=2 active days, >=3 distinct author tokens, no missing tokens, no token majority (>50%). These are design choices, not trained or field-validated thresholds. Tokens are not verified people and category records are not unique incidents; test cases do not establish predictive performance. Does not suppress other safety/incident review, send notifications or alter production/historical risk. Candidate only, auto_alert and auto_escalation false.
+
+| Fabricated case | Prior/current transactions | Prior/current records | Rate per 1000 prior/current | Current active days/tokens | Outcome |
+|---|---|---|---|---|---|
+| Distributed growth | 700 / 700 | 2 / 8 | 2.86 / 11.43 | 4 / 8 | Review candidate |
+| Volume increase | 700 / 4200 | 2 / 8 | 2.86 / 1.90 | 4 / 8 | Not candidate |
+| Single token | 700 / 700 | 2 / 8 | 2.86 / 11.43 | 4 / 1 | Not candidate |
+| Single day | 700 / 700 | 2 / 8 | 2.86 / 11.43 | 1 / 8 | Not candidate |
+| Incomplete coverage | unavailable | unavailable | unavailable | unavailable | Blocked (6/7 current days) |
+
+Actual verification:
+- Local 19 new unit tests passed. [Regression 51062540097](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51062540097/job/157662285269): 353 executions, 348 distinct, all passed, 4.025 s. 19 units + 1 integration UI test added.
+- [Browser 51062540121](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51062540121/job/157662285731) passed on Chromium 1280x800 and 390x844, new screening and prior checks.
+- [Security 51062540093](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51062540093/job/157662285741) Bandit 0 low/medium/high; dependency audit remains failed on Pillow 13.0.0 CVE-2026-137940. Main unchanged f04baefec3853bc1c00f9bada1516f1b23bdaca0. Independent human-reviewed pairs 0/200. No paid services or production changes. No Stage 6/7 approval.
