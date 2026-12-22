@@ -43,8 +43,17 @@ def diagnostic(encoder):
             raise PermissionError("out-of-scope embedding")
         return encoder(texts)
     result = review_incidents(rows,"lab",{"analyst"},encoder=scoped_encode,evidence_lookup=lookup)
-    assert len(seen)==11 and len(set(seen))==11
-    assert (result["accepted"],result["exact_duplicates"],result["excluded"],result["conflicts"])==(11,1,2,1)
-    assert result["incident_pair_counts"]==dict(same_incident_review=4,distinct_incident_reference=32,unresolved=19)
-    assert result["auto_merge"] is False
+    validate_diagnostic(seen, result)
     return result
+
+
+def validate_diagnostic(seen, result):
+    """Retain scope and expected-result guards when Python runs with -O."""
+    if len(seen)!=11 or len(set(seen))!=11:
+        raise RuntimeError("unexpected scoped lookup count")
+    if (result["accepted"],result["exact_duplicates"],result["excluded"],result["conflicts"])!=(11,1,2,1):
+        raise RuntimeError("unexpected admission counts")
+    if result["incident_pair_counts"]!=dict(same_incident_review=4,distinct_incident_reference=32,unresolved=19):
+        raise RuntimeError("unexpected incident pair counts")
+    if result["auto_merge"] is not False:
+        raise RuntimeError("automatic merge forbidden in diagnostic")
