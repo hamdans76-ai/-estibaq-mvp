@@ -115,3 +115,27 @@ Other actual evidence:
 - [Browser 51086160506](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51086160506/job/157743807266) previous lab preview passed desktop 1280x800 and mobile 390x844.
 - [Security 51086160010](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51086160010/job/157743804136): Bandit 0 low/medium/high, one known Pillow 13.0.0 CVE-2026-137940 fails dependency audit; no suppression.
 - Main verified unchanged f04baefec3853bc1c00f9bada1516f1b23bdaca0. Stage 6/G remain unapproved. Next: actual independent reviewer pipeline with authorized Saudi complaint-specific pairs; if testing thresholds, reserve separately unseen data with text/group disjointness and keep current result immutable.
+
+
+## General Arabic STS development-only calibration — verified 029c5e3a2d4e77d47f585f549be94027d8a65dea
+Actual [calibration run 51087724385](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51087724385/job/157749253868). Reused publisher-declared Apache-2.0 SILMA source revision 18856908c58bc3779ad089ec327093c8761d2523, SHA256 1f6f56b25a9611917e5826ff07bbacbc773039612384ea42f7e53134b0c5e274, 1,028,253 bytes, 11,512 rows; verified exact previous 250-pair manifest digest c09fa3bff3313cd9000f639e245eedc452c2542a9983e87728fc4dfd4fd4d320 unchanged. Excluded local prior normalized text inventory (1,318), old sample and near lexical matches (character trigram Jaccard >=.85); excluded 972 source rows before new development selection and 1,628 before new test selection (cumulative including dev). New dev 250 pairs, 500 distinct normalized texts, manifest be025fab0c9929134452a35d19400818fffb2d4d4bdfd4a0d723060557504df4; new unseen-for-calibration evaluation 250 pairs, 500 distinct normalized texts, manifest cb314e1d6baa896a7283fc8108224e31f92340e0b8e161541f2df308292b7a5a. Each split 50 per label bin, 50 gold >=.8 and 200 below, normalized exact overlap across three samples zero, lexical cross-split near gate passed. Source has no real complaint event/group IDs; no proof of cross-split semantic or BGE pretraining independence, and not a natural prevalence sample. No raw sentence/embedding export.
+Frozen BGE-M3 verified revision 694b61558aea4ae2512ed8d0e189d5cf8adc2259 SHA256 993b2248881724788dcab8c644a91dfd63584b6e5604ff2037cb5541e1e38e7e, 2,271,064,456 weight bytes, 1024 dimensions. CPU elapsed including setup/download and both samples 71.702s, peak RSS 3,126,256 KiB (not request latency). Threshold grid .40–.96 step .02 optimized F1 on dev only; hybrid tested .25/.50/.75 dense score weights. Conservative policy requires dev precision >=.70, max recall. Frozen policy printed before evaluation.
+- Dev dense selected .80 (precision .50, recall .80, F1 .615385, 40 TP/40 FP); calibrated hybrid dense weight .75, threshold .70 (precision .486842, recall .74, F1 .587302, 37 TP/39 FP), versus original hybrid F1 .275862. Dev conservative .88 (precision .71875, recall .46, F1 .560976; 23 TP/9 FP).
+- Actual **new evaluation** comparison, before/after on the same 250 test pairs (not re-fit):
+
+| Pair policy | Threshold | TP | FP | TN | FN | Precision | Recall | F1 | Accuracy |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Lexical fixed | .80 | 0 | 0 | 200 | 50 | 0 | 0 | 0 | .800 |
+| Dense fixed + calibrated (identical) | .80 | 38 | 35 | 165 | 12 | .520548 | .760 | .617886 | .812 |
+| Hybrid fixed (50% dense) | .80 | 3 | 1 | 199 | 47 | .750000 | .060 | .111111 | .808 |
+| Hybrid calibrated (75% dense) | .70 | 28 | 32 | 168 | 22 | .466667 | .560 | .509091 | .784 |
+| Dense conservative | .88 | 18 | 10 | 190 | 32 | .642857 | .360 | .461538 | .832 |
+
+The best F1 on evaluation is unmodified dense .80; calibration did not improve dense on this same sample. Higher dense F1 than the earlier 250-pair result reflects different samples and cannot be attributed to calibration. Hybrid F1 improved vs fixed hybrid on same sample but still below dense. Conservative false positives 35->10 (71.4% fewer), recall .76->.36 and precision .642857 fails planned .70 floor on evaluation; do not promote it. Majority-negative baseline accuracy .80 illustrates accuracy limitations. No production threshold, complaint match accuracy, new independent Saudi human-reviewed pairs or training is claimed. Subsequent tuning on this evaluation would invalidate its unseen status.
+
+Other actual evidence:
+- Local 31/31 targeted unit tests passed, 16 new methods; compileall passed.
+- [Regression 51087724252](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51087724252/job/157749252381): 617 executions, 612 distinct names, all passed (10.527s).
+- [Browser 51087724273](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51087724273/job/157749252863) existing lab preview passed desktop 1280x800 and mobile 390x844.
+- [Security 51087724305](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51087724305/job/157749252697): Bandit 0 low/medium/high; Pillow 13.0.0 CVE-2026-137940 dependency audit fails; no suppression.
+- Main unchanged f04baefec3853bc1c00f9bada1516f1b23bdaca0; 0/200 actual independent complaint-specific reviewed pairs last documented, no thesis import, production or paid activation. Stage 6 and G unapproved. Next priority authorized complaint-specific independent human review; do not repeat/tune on the observed general STS evaluation and report it as new unseen evidence.
