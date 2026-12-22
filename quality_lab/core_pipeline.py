@@ -12,8 +12,9 @@ from quality_lab.core_learning import evaluate_candidate
 from quality_lab.core_incident_review import review_incidents
 from quality_lab.core_dialect_issue import inspect_dialect
 from quality_lab.core_dialect_v3 import inspect_dialect_v3
+from quality_lab.core_resolution_review import inspect_request
 
-def run(rows, documents, tenant, roles, now, query='', snapshot=None, *, encoder=None, incident_review=False, incident_evidence_lookup=None, dialect_review=False, dialect_version="v2"):
+def run(rows, documents, tenant, roles, now, query='', snapshot=None, *, encoder=None, incident_review=False, incident_evidence_lookup=None, dialect_review=False, dialect_version="v2", resolution_review=False):
     if not isinstance(roles,(set,frozenset)) or 'analyst' not in roles:
         raise PermissionError('analyst required')
     if snapshot is not None and snapshot.scope.tenant != tenant:
@@ -24,6 +25,8 @@ def run(rows, documents, tenant, roles, now, query='', snapshot=None, *, encoder
         raise ValueError('explicit dialect review opt-in required')
     if dialect_version not in ("v2", "v3") or (not dialect_review and dialect_version != "v2"):
         raise ValueError('explicit dialect version opt-in required')
+    if type(resolution_review) is not bool:
+        raise ValueError('explicit resolution review opt-in required')
     intake = deduplicate(rows,tenant)
     selected = intake['rows']
     result = {'synthetic':True, 'intake':{k:v for k,v in intake.items() if k!='rows'},
@@ -42,6 +45,9 @@ def run(rows, documents, tenant, roles, now, query='', snapshot=None, *, encoder
         dialect_inspector = inspect_dialect_v3 if dialect_version == "v3" else inspect_dialect
         result['dialect_review'] = [dict(source_type=r['source_type'],source_id=r['source_id'],
                                          **dialect_inspector(r.get('text'))) for r in selected]
+    if resolution_review:
+        result['resolution_review'] = [dict(source_type=r['source_type'],source_id=r['source_id'],
+                                            **inspect_request(r.get('text'))) for r in selected]
     return result
 
 def candidate_gate(baseline,candidate,**evidence):

@@ -13,9 +13,9 @@ def render(st):
     now=datetime.now(timezone.utc)
     rows=[dict(tenant='demo',is_test=True,source_type='support',source_id=str(i),
                author_token=str(i),category='التوصيل',sentiment='negative',
-               text=['ماني راضي عن التوصيل','لين متى التوصيل','يا سلام التوصيل ما وصل','زين بس التوصيل تأخر','التوصيل صار حريق'][i],published_at=now.isoformat()) for i in range(5)]
+               text=['ماني راضي عن التوصيل','لين متى التوصيل، أبي أعرف موعد طلبي','يا سلام التوصيل ما وصل','زين بس التوصيل تأخر','التوصيل صار حريق'][i],published_at=now.isoformat()) for i in range(5)]
     docs=[Document('demo','demo-policy','سياسة التوصيل',frozenset({'analyst'}))]
-    result=run(rows+[rows[0]],docs,'demo',{'analyst'},now,'التوصيل')
+    result=run(rows+[rows[0]],docs,'demo',{'analyst'},now,'التوصيل',resolution_review=True)
     st.metric('الشكاوى المقبولة',result['risk']['accepted'])
     st.metric('الشكاوى المكررة',result['intake']['duplicates'])
     st.subheader('حالة الوحدات الست',anchor='section-1')
@@ -62,6 +62,22 @@ def render(st):
     st.caption('فرضيات للمراجعة وليست أسباباً مثبتة')
     for category,count,level in result['risk']['patterns']:
         st.write(f'{category}: {count} مشاركين | فرضية تحتاج إلى مراجعة الأدلة')
+    st.caption('طلبات المعالجة الصريحة: اقتراحات للمراجعة وليست تكليفًا أو سببًا مثبتًا')
+    action_labels={'refund_request':'استرداد المبلغ','replacement_request':'استبدال المنتج',
+                   'technical_repair_request':'إصلاح الخلل التقني','delivery_status_request':'تحديث حالة الطلب',
+                   'delivery_completion_request':'إكمال التوصيل','support_response_request':'استجابة الدعم',
+                   'billing_review_request':'مراجعة الفاتورة','cancellation_request':'إلغاء الطلب'}
+    role_labels={'billing_reviewer':'مراجع المدفوعات','returns_reviewer':'مراجع المرتجعات',
+                 'technical_reviewer':'مراجع التقنية','operations_reviewer':'مراجع العمليات',
+                 'support_reviewer':'مراجع الدعم'}
+    metric_labels={'on_time_resolution':'الحل في الموعد','successful_service':'نجاح الخدمة'}
+    for item in result['resolution_review']:
+        if item['proposal'] is not None:
+            proposal=item['proposal']
+            st.write('طلب العميل: '+action_labels[item['requested_action']])
+            st.write('الدور المقترح: '+role_labels[proposal['suggested_owner_role']])
+            st.write('مؤشر المتابعة: '+metric_labels[proposal['metric']])
+            st.caption('بانتظار المراجعة البشرية؛ لم يتم تنفيذ الإجراء')
     st.caption('مثال مستقل لمحاكاة متابعة إجراء تحسين')
     scope=snapshot.scope
     before=before_ledger['snapshot']

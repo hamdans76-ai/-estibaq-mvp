@@ -10,3 +10,5 @@ No dataset downloaded, no texts committed, no permission inferred. Reported coun
 | Synthabase free sample | [Dataset card](https://huggingface.co/datasets/dev-hussein/saudi-arabic-cs-conversations): 100 synthetic customer-service dialogues, Apache-2.0 claimed for sample, topic metadata. | Potential external synthetic diagnostics only. Human-authored independent provenance not established; do not admit to new independent holdout. Full paid collection excluded. |
 
 Next: seek authorization for anonymized real records or a genuinely independent human-authored synthetic sample of at least 200 pairs. Use a private review environment, provenance evidence, two independent reviewers and adjudication. The actual reviewed evaluation size remains zero.
+
+Research-to-function traceability: [Arabic research application note](core_v2_research_application_ar.md). The UTA abstract page explicitly lists CC BY-NC-SA 4.0 for the dissertation; that is not an authorization to use its underlying tweets commercially. No original data ingested.
