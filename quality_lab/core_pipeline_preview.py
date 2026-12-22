@@ -1,7 +1,8 @@
 """Isolated Arabic UI for the synthetic integrated core."""
 from datetime import datetime, timezone, timedelta
 from quality_lab.service_quality import WEIGHTS, Improvement, implement, verify, opportunities
-from quality_lab.core_coverage_demo import scenario
+from quality_lab.core_coverage_demo import scenario, volume_scenario
+from quality_lab.core_exposure_compare import compare_exposure
 from quality_lab.core_pipeline import run
 from quality_lab.core_knowledge import Document
 
@@ -110,6 +111,25 @@ def render(st):
         st.write('سجلات الشكاوى لكل 1000 معاملة: '+(str(rate) if rate is not None else 'غير متاح'))
         st.write('المعاملات: '+(str(ledger['transactions']) if ledger['transactions'] is not None else 'غير متاح'))
     st.caption('المعدل يعبر عن سجلات الشكاوى وليس الحوادث الفريدة أو نسبة العملاء المتضررين.')
+    st.markdown('#### مقارنة فترتين بالمعدل وحجم المعاملات')
+    trend=compare_exposure(before_ledger,retail_ledger,tenant="demo",roles={"analyst"})
+    if trend['status'] != 'descriptive_review_only':
+        st.write('اتجاه معدل الشكاوى: غير متاح')
+    else:
+        st.write(f"معدل الشكاوى السابق والحالي: {trend['before']['rate_per_1000']} ← {trend['after']['rate_per_1000']} لكل 1000 معاملة")
+        st.write(f"التغير في المعدل: {trend['rate_delta_per_1000']} سجل لكل 1000 معاملة")
+    st.caption('اختبار مستقل: أثر تغير حجم المعاملات')
+    volume_before,volume_after=volume_scenario(now.date(),complete=complete)
+    volume=compare_exposure(volume_before,volume_after,tenant="demo",roles={"analyst"})
+    if volume['status'] != 'descriptive_review_only':
+        st.write('مقارنة حجم المعاملات: غير متاحة')
+    else:
+        st.write(f"عدد سجلات الشكاوى: {volume['before']['complaint_records']} ← {volume['after']['complaint_records']}")
+        st.write(f"حجم المعاملات: {volume['before']['transactions']} ← {volume['after']['transactions']}")
+        st.write(f"المعدل لكل 1000 معاملة: {volume['before']['rate_per_1000']} ← {volume['after']['rate_per_1000']}")
+        if volume['direction_conflict']:
+            st.info('ارتفاع عدد الشكاوى لا يعني ارتفاع معدلها')
+    st.caption('مقارنة وصفية اصطناعية للمراجعة فقط، لا تحدد الأهمية الإحصائية ولا تطلق إنذارًا.')
     st.caption('التعلم: بانتظار بيانات مراجعة مستقلة')
     st.subheader('أداء النماذج في الاختبارات',anchor='section-9')
     st.caption('نتائج تاريخية على 30 حالة معاد استخدامها، وليست دقة إنتاجية')

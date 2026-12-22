@@ -25,3 +25,8 @@ The project continuity roadmap identifies G as coverage-denominator-linked ESQI,
 Research-only LUB V2, publisher CSV CC BY 4.0, pinned revision 7aed5acc46227200dac1765cde5f9026c34a2ff6. Evaluate both source-version holdout directions after normalized and near-overlap exclusions; compare text-only, context-only and combined features with lexical and frozen BGE-M3. No actual-risk prediction or approval; synthetic labels do not count as independently human-reviewed pairs. See the LUB research workflow for execution evidence.
 
 LUB baseline evidence: core_v2_lub_context_report.md. Investigate sarcasm minority imbalance with fixed balanced SVC and 5-fold training-only margin selection; both already observed source holdouts are diagnostic, not new independent evaluations. No change to alarm/risk decisions or user data.
+
+Completed LUB sarcasm follow-up: core_v2_lub_sarcasm_report.md. Class weighting/margin adjustment improves sensitivity in some splits but adds false positives and lacks generalization; no automatic sarcasm classification or escalation.
+
+## Stage G continuation: exposure-adjusted period comparison
+Add a descriptive comparison of adjacent equally long completed periods within one tenant/service/channel. Unknown exposure or zero transactions blocks rates; count/rate direction differences are explicit, not risk alerts. Synthetic volume reversal illustrates why counts alone cannot establish worsening quality. Preserve ESQI weights, historical alert thresholds, independent-review/security gates and production unchanged.

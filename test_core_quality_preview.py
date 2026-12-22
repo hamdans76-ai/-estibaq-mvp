@@ -19,3 +19,15 @@ class QualityPreviewTests(unittest.TestCase):
         self.assertEqual(len(app.exception),0)
         self.assertTrue(any('أيام التغطية المكتملة: 7/7' in m.value for m in app.markdown))
         self.assertTrue(any('سجلات الشكاوى لكل 1000 معاملة: 8.0' in m.value for m in app.markdown))
+
+    def test_exposure_comparison_and_volume_reversal(self):
+        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        self.assertEqual(len(app.exception),0)
+        self.assertTrue(any('اتجاه معدل الشكاوى: غير متاح' in m.value for m in app.markdown))
+        self.assertTrue(any('مقارنة حجم المعاملات: غير متاحة' in m.value for m in app.markdown))
+        app.checkbox[0].check().run()
+        self.assertEqual(len(app.exception),0)
+        self.assertTrue(any('التغير في المعدل: -4.0 سجل لكل 1000 معاملة' in m.value for m in app.markdown))
+        self.assertTrue(any('عدد سجلات الشكاوى: 12 ← 16' in m.value for m in app.markdown))
+        self.assertTrue(any('المعدل لكل 1000 معاملة: 12.0 ← 8.0' in m.value for m in app.markdown))
+        self.assertTrue(any('ارتفاع عدد الشكاوى لا يعني ارتفاع معدلها' in m.value for m in app.info))

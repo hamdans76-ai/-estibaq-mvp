@@ -34,3 +34,15 @@ def scenario(as_of,*,complete):
     public=summarize(fixture(government,start,as_of,government_counts,complete=True,transactions=500,complaints=5),
                      government,start,as_of,as_of,tenant="demo",roles={"analyst"})
     return before,after,public
+
+def volume_scenario(as_of,*,complete):
+    """Separate fabricated case: counts increase while transaction-normalized rate falls."""
+    scope=Scope("demo","delivery","support")
+    start=as_of-timedelta(days=7)
+    previous=start-timedelta(days=7)
+    counts={k:(80,100) for k in WEIGHTS}
+    before=summarize(fixture(scope,previous,start,counts,complete=complete,transactions=1000,complaints=12),
+                     scope,previous,start,as_of,tenant="demo",roles={"analyst"})
+    after=summarize(fixture(scope,start,as_of,counts,complete=complete,transactions=2000,complaints=16),
+                    scope,start,as_of,as_of,tenant="demo",roles={"analyst"})
+    return before,after
