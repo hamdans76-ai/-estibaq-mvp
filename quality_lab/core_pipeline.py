@@ -10,14 +10,17 @@ from quality_lab.core_agents import propose
 from quality_lab.service_quality import measure
 from quality_lab.core_learning import evaluate_candidate
 from quality_lab.core_incident_review import review_incidents
+from quality_lab.core_dialect_issue import inspect_dialect
 
-def run(rows, documents, tenant, roles, now, query='', snapshot=None, *, encoder=None, incident_review=False, incident_evidence_lookup=None):
+def run(rows, documents, tenant, roles, now, query='', snapshot=None, *, encoder=None, incident_review=False, incident_evidence_lookup=None, dialect_review=False):
     if not isinstance(roles,(set,frozenset)) or 'analyst' not in roles:
         raise PermissionError('analyst required')
     if snapshot is not None and snapshot.scope.tenant != tenant:
         raise PermissionError('snapshot scope mismatch')
     if type(incident_review) is not bool or (incident_evidence_lookup is not None and not incident_review):
         raise ValueError('explicit incident review opt-in required')
+    if type(dialect_review) is not bool:
+        raise ValueError('explicit dialect review opt-in required')
     intake = deduplicate(rows,tenant)
     selected = intake['rows']
     result = {'synthetic':True, 'intake':{k:v for k,v in intake.items() if k!='rows'},
@@ -32,6 +35,9 @@ def run(rows, documents, tenant, roles, now, query='', snapshot=None, *, encoder
     if incident_review:
         result['incident_review'] = review_incidents(selected, tenant, roles, encoder=encoder,
                                                      evidence_lookup=incident_evidence_lookup)
+    if dialect_review:
+        result['dialect_review'] = [dict(source_type=r['source_type'],source_id=r['source_id'],
+                                         **inspect_dialect(r.get('text'))) for r in selected]
     return result
 
 def candidate_gate(baseline,candidate,**evidence):
