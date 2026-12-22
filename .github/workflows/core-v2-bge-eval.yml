@@ -2,7 +2,7 @@ name: Estibaq V2 BGE retrieval evaluation
 on:
   push:
     branches: [feature/estibaq-ai-core-v2]
-    paths: ['.github/workflows/core-v2-bge-eval.yml', 'quality_lab/core_retrieval_eval.py', 'quality_lab/core_semantic.py', 'quality_lab/core_hybrid_retrieval.py', 'quality_lab/core_similarity_eval.py']
+    paths: ['.github/workflows/core-v2-bge-eval.yml', 'quality_lab/core_retrieval_eval.py', 'quality_lab/core_semantic.py', 'quality_lab/core_hybrid_retrieval.py', 'quality_lab/core_similarity_eval.py', 'quality_lab/core_duplicate_review.py', 'quality_lab/core_duplicate_challenge.jsonl']
 permissions:
   contents: read
 jobs:
@@ -29,7 +29,8 @@ jobs:
           from transformers import AutoModel, AutoTokenizer
           from quality_lab.core_knowledge import Document
           from quality_lab.core_retrieval_eval import evaluate
-          from quality_lab.core_similarity_eval import Pair, evaluate_pairs
+          from quality_lab.core_similarity_eval import Pair
+          from quality_lab.core_duplicate_review import compare_review, load_forward_challenge
           model='BAAI/bge-m3'
           rev='694b61558aea4ae2512ed8d0e189d5cf8adc2259'
           expected_sha='993b2248881724788dcab8c644a91dfd63584b6e5604ff2037cb5541e1e38e7e'
@@ -77,7 +78,15 @@ jobs:
               Pair('n6','وصلتني سلعة مكسورة','وصلتني سلعة مختلفة',False),
           ]
           start=time.perf_counter()
-          print(json.dumps(dict(mode='pair_duplicate_diagnostic',**evaluate_pairs(pairs,encode)),ensure_ascii=False))
+          # Prior 12 pairs are development diagnostics, not a holdout.
+          dev=compare_review(pairs,encode)
+          print(json.dumps(dict(mode='review_development',**dev),ensure_ascii=False))
+          forward=load_forward_challenge('quality_lab/core_duplicate_challenge.jsonl',pairs)
+          # Batch the larger sample to bound CPU memory. No external inference.
+          def batch_encode(texts):
+              return [v for i in range(0,len(texts),8) for v in encode(texts[i:i+8])]
+          forward_result=compare_review(forward,batch_encode)
+          print(json.dumps(dict(mode='review_forward_synthetic',**forward_result),ensure_ascii=False))
           print(json.dumps(dict(pair_eval_seconds=time.perf_counter()-start,peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)))
 
           PY
