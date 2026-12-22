@@ -1,0 +1,65 @@
+name: Estibaq V2 external Arabic STS diagnostic
+on:
+  push:
+    branches: [feature/estibaq-ai-core-v2]
+    paths:
+      - '.github/workflows/core-v2-external-sts.yml'
+      - 'quality_lab/core_external_sts.py'
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TORCH_FORCE_WEIGHTS_ONLY_LOAD: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_XET: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install transformers==4.56.2 sentencepiece pyarrow
+      - run: |
+          python - <<'PY'
+          import hashlib, json, time, resource, torch
+          from pathlib import Path
+          import pyarrow.parquet as pq
+          from huggingface_hub import hf_hub_download, snapshot_download
+          from transformers import AutoModel, AutoTokenizer
+          from quality_lab.core_external_sts import DATASET, REVISION, FILE, EXPECTED_SHA, prior_texts, select, evaluate
+          start=time.perf_counter()
+          source=Path(hf_hub_download(DATASET,FILE,repo_type='dataset',revision=REVISION))
+          with source.open('rb') as f:
+              sha=hashlib.file_digest(f,'sha256').hexdigest()
+          if sha!=EXPECTED_SHA:
+              raise ValueError('dataset checksum mismatch')
+          rows=pq.read_table(source,columns=['sentence1','sentence2','score','langs']).to_pylist()
+          excluded=prior_texts('.')
+          pairs,counts,manifest=select(rows,excluded)
+          print(json.dumps(dict(mode='dataset_verified',dataset=DATASET,revision=REVISION,sha256=sha,
+              bytes=source.stat().st_size,selection_sha256=manifest,excluded_prior_texts=len(excluded),counts=counts)))
+          model='BAAI/bge-m3'
+          rev='694b61558aea4ae2512ed8d0e189d5cf8adc2259'
+          expected='993b2248881724788dcab8c644a91dfd63584b6e5604ff2037cb5541e1e38e7e'
+          snapshot=snapshot_download(model,revision=rev,allow_patterns=['*.json','sentencepiece.bpe.model','model.safetensors'])
+          weights=Path(snapshot)/'model.safetensors'
+          with weights.open('rb') as f:
+              sha=hashlib.file_digest(f,'sha256').hexdigest()
+          if sha!=expected: raise ValueError('BGE-M3 weight checksum mismatch')
+          tok=AutoTokenizer.from_pretrained(snapshot,local_files_only=True,trust_remote_code=False)
+          net=AutoModel.from_pretrained(snapshot,local_files_only=True,trust_remote_code=False,weights_only=True,use_safetensors=True).eval()
+          torch.set_num_threads(4)
+          print(json.dumps(dict(mode='model_verified',model=model,revision=rev,sha256=sha,weight_bytes=weights.stat().st_size)))
+          def encode(texts):
+              for i in range(0,len(texts),8):
+                  inputs=tok(texts[i:i+8],padding=True,truncation=True,max_length=256,return_tensors='pt')
+                  with torch.inference_mode():
+                      for v in net(**inputs).last_hidden_state[:,0].tolist(): yield v
+          print(json.dumps(dict(mode='external_sts',**evaluate(pairs,encode),elapsed_seconds=time.perf_counter()-start,
+                               peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)))
+          PY
