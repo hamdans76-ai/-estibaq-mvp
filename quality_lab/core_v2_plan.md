@@ -17,3 +17,6 @@ Re-run existing tests, add cross-tenant retrieval and deduplication tests, verif
 
 ## Proposed improvements
 Coverage dashboard, evidence-linked alerts, complaint deduplication, audit trail, model abstention, accessibility and Arabic RTL. No automatic production deployment.
+
+## Stage G: provisional next-stage development (2026-12-22)
+The project continuity roadmap identifies G as coverage-denominator-linked ESQI, dashboard/mobile, government and retail scenarios. User requested proceeding with the next stage while Stage 6's independent review/security gates remain pending. Build the synthetic coverage-ledger and preview only; no formal Stage 6 closure or release. See core_v2_stage7_report.md. No numbered Stage 8/9 scope inferred beyond the continuity roadmap.

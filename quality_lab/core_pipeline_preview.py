@@ -1,6 +1,7 @@
 """Isolated Arabic UI for the synthetic integrated core."""
 from datetime import datetime, timezone, timedelta
-from quality_lab.service_quality import Scope, Snapshot, WEIGHTS, measure, Improvement, implement, verify, opportunities
+from quality_lab.service_quality import WEIGHTS, Improvement, implement, verify, opportunities
+from quality_lab.core_coverage_demo import scenario
 from quality_lab.core_pipeline import run
 from quality_lab.core_knowledge import Document
 
@@ -46,21 +47,24 @@ def render(st):
     st.subheader('جودة الخدمات | ESQI',anchor='section-5')
     st.caption('مثال اصطناعي مستقل عن سجلات الشكاوى أعلاه')
     complete=st.checkbox('محاكاة اكتمال التغطية',value=False)
-    counts=dict(zip(WEIGHTS,[(82,100),(75,100),(90,100),(85,100),(95,100),(80,100)]))
-    snapshot=Snapshot(Scope('demo','delivery','support'),now.date()-timedelta(days=7),now.date(),counts,complete)
-    quality=measure(snapshot)
+    before_ledger,retail_ledger,government_ledger=scenario(now.date(),complete=complete)
+    snapshot=retail_ledger['snapshot']
+    quality=retail_ledger['quality']
     st.write('مؤشر ESQI: '+(str(quality['score']) if quality['score'] is not None else 'غير متاح'))
     for key,label in zip(WEIGHTS,['رضا العملاء','الحل في الموعد','نجاح الخدمة','عدم تكرار المشكلة','استقرار الخدمة','سهولة الخدمة']):
         d=quality['dimensions'][key]
-        st.write(f"{label}: {d['favourable']}/{d['eligible']} | {d['rate']}%")
-        st.progress(d['rate']/100)
+        if d['rate'] is None:
+            st.write(f'{label}: غير متاح')
+        else:
+            st.write(f"{label}: {d['favourable']}/{d['eligible']} | {d['rate']}%")
+            st.progress(d['rate']/100)
     st.subheader('الأسباب الجذرية وإجراءات التحسين',anchor='section-6')
     st.caption('فرضيات للمراجعة وليست أسباباً مثبتة')
     for category,count,level in result['risk']['patterns']:
         st.write(f'{category}: {count} مشاركين | فرضية تحتاج إلى مراجعة الأدلة')
     st.caption('مثال مستقل لمحاكاة متابعة إجراء تحسين')
     scope=snapshot.scope
-    before=Snapshot(scope,now.date()-timedelta(days=14),now.date()-timedelta(days=7),dict(counts,on_time_resolution=(65,100)),complete)
+    before=before_ledger['snapshot']
     case=Improvement(scope,'demo-1','مسؤول العمليات','on_time_resolution','مراجعة تأخر التوصيل',now.date()-timedelta(days=7))
     case=implement(case,now.date()-timedelta(days=7))
     case,outcome=verify(case,before,snapshot)
@@ -78,6 +82,18 @@ def render(st):
     st.subheader('تغطية مصادر الشكاوى',anchor='section-8')
     st.write('الدعم: 5 سجلات اصطناعية مقبولة')
     st.caption('لا توجد تغطية حية مؤكدة لأي مصدر. عدد السجلات لا يمثل نسبة التغطية.')
+    st.write(f"أيام التغطية المكتملة: {retail_ledger['complete_days']}/{retail_ledger['expected_days']}")
+    if retail_ledger['missing_days']:
+        st.write('أيام بلا سجل: '+ '، '.join(retail_ledger['missing_days']))
+    st.caption('مقارنة قطاعين ببيانات اصطناعية مفصلة لسبعة أيام؛ ليست بيانات مؤسسات حقيقية')
+    for label,ledger in [('التجزئة: توصيل الطلبات',retail_ledger),('القطاع الحكومي: حجز المواعيد',government_ledger)]:
+        st.write(label)
+        score=ledger['quality']['score']
+        rate=ledger['complaint_records_per_1000']
+        st.write('ESQI: '+(str(score) if score is not None else 'غير متاح'))
+        st.write('سجلات الشكاوى لكل 1000 معاملة: '+(str(rate) if rate is not None else 'غير متاح'))
+        st.write('المعاملات: '+(str(ledger['transactions']) if ledger['transactions'] is not None else 'غير متاح'))
+    st.caption('المعدل يعبر عن سجلات الشكاوى وليس الحوادث الفريدة أو نسبة العملاء المتضررين.')
     st.caption('التعلم: بانتظار بيانات مراجعة مستقلة')
     st.subheader('أداء النماذج في الاختبارات',anchor='section-9')
     st.caption('نتائج تاريخية على 30 حالة معاد استخدامها، وليست دقة إنتاجية')
