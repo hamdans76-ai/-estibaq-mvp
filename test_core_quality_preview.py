@@ -133,3 +133,12 @@ class QualityPreviewTests(unittest.TestCase):
         for label in ('التقييم المصحح المستوفي: حالة جديدة واحدة بقرار صريح',
                       'التقييم المصحح غير المستوفي: لا حالة جديدة والسجل السابق محفوظ'):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
+
+    def test_multi_disposition_recovery_preview(self):
+        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        self.assertEqual(len(app.exception),0)
+        self.assertFalse(any('استعادة قرار التصحيح:' in m.value for m in app.markdown))
+        app.checkbox[0].check().run()
+        self.assertEqual(len(app.exception),0)
+        for label in ('استعادة قرار التصحيح: حفظ واحد وتأكيد دون تكرار','سجل الاستعادة: 4 أحداث سابقة و1 حدث جديد'):
+            self.assertTrue(any(label in m.value for m in app.markdown),label)

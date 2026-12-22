@@ -4,9 +4,12 @@ Caller supplies independently trusted latest heads and authenticated roles.
 Historical states are not rewritten or automatically reopened.
 """
 import sqlite3
+import json
+import hmac
+import hashlib
 from datetime import date,datetime,timezone
 from contextlib import closing
-from quality_lab.core_case_store import CaseStore,_checkpoint,MAX_EVENTS,empty_checkpoint
+from quality_lab.core_case_store import CaseStore,_checkpoint,MAX_EVENTS,empty_checkpoint,MAX_TICKET_BYTES
 from quality_lab.core_source_store import SourceStore
 from quality_lab.core_alert_review import review_escalation
 from quality_lab.core_case_timeline import _token
@@ -290,6 +293,21 @@ class LinkedCaseStore:
     def dispose_corrected_detection(self,scope,case_id,category,case_head,registry_id,registry_head,
                                     approval_seq,ledger,rows,decision_ref,*,successor_id=None,
                                     tenant,roles,actor,now,categories=None):
+        return self._disposition(scope,case_id,category,case_head,registry_id,registry_head,
+                                 approval_seq,ledger,rows,decision_ref,successor_id=successor_id,
+                                 tenant=tenant,roles=roles,actor=actor,now=now,categories=categories,prepare_only=False)
+
+    def prepare_disposition(self,scope,case_id,category,case_head,registry_id,registry_head,
+                            approval_seq,ledger,rows,decision_ref,*,successor_id=None,
+                            tenant,roles,actor,now,categories=None):
+        """Validate and sign both prospective events without writing either row."""
+        return self._disposition(scope,case_id,category,case_head,registry_id,registry_head,
+                                 approval_seq,ledger,rows,decision_ref,successor_id=successor_id,
+                                 tenant=tenant,roles=roles,actor=actor,now=now,categories=categories,prepare_only=True)
+
+    def _disposition(self,scope,case_id,category,case_head,registry_id,registry_head,
+                     approval_seq,ledger,rows,decision_ref,*,successor_id,
+                     tenant,roles,actor,now,categories,prepare_only):
         """Explicit disposition of one corrected detection; atomic successor if warranted.
 
         Historical period only, no automatic alert, closure or follow-up inference.
@@ -358,6 +376,7 @@ class LinkedCaseStore:
             approval_head=[approval_seq,case._chain.entries[approval_seq-1]["mac"]]
             checked_link=dict(approval["correction_provenance"],registry_head=list(registry_head))
             successor_head=None
+            successor_entry=None
             if qualifies:
                 child=self.cases._timeline(scope,successor_id,category,categories,tenant,roles,actor,"analyst")
                 self.cases._load(db,child,empty_checkpoint())
@@ -370,7 +389,9 @@ class LinkedCaseStore:
                 child._chain.append(event)
                 successor_head=child.checkpoint()
                 child._events(successor_head)
-                self.cases._insert(db,child,child._chain.entries[-1])
+                successor_entry=child._chain.entries[-1]
+                if not prepare_only:
+                    self.cases._insert(db,child,successor_entry)
             decision="successor_opened" if qualifies else "corrected_screen_not_qualifying"
             data=dict(target_seq=1,approval_head=approval_head,decision_ref=decision_ref,
                       disposition=decision,successor_case_id=successor_id,
@@ -381,10 +402,122 @@ class LinkedCaseStore:
                 data["cycle"]=events[-1]["cycle"]
             head=case._append(events,now,actor,"corrected_detection_disposed",events[-1]["state"],**data)
             case._events(head)
+            if prepare_only:
+                body=dict(schema="linked-disposition-prepared-v1",scope=list(self.cases._identity(case)),
+                          category=category,taxonomy=sorted(case.categories),registry_id=registry_id,
+                          registry_head=list(registry_head),parent_base=list(case_head),parent_next=list(head),
+                          parent_entry=case._chain.entries[-1],successor_id=successor_id,
+                          successor_next=list(successor_head) if successor_head else None,successor_entry=successor_entry)
+                ticket=dict(body=body,mac=self._disposition_ticket_mac(body))
+                if len(json.dumps(ticket,ensure_ascii=False,allow_nan=False).encode("utf-8"))>MAX_TICKET_BYTES:
+                    raise ValueError("disposition recovery ticket too large")
+                return ticket
             self.cases._insert(db,case,case._chain.entries[-1])
         return dict(status=decision,checkpoint=head,successor_checkpoint=successor_head,
                     successor_case_id=successor_id,historical_state=events[-1]["state"],
                     historical_case_frozen=True,auto_action=False)
+
+    def _disposition_ticket_mac(self,body):
+        payload=json.dumps(body,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode("utf-8")
+        return hmac.new(self.cases._key,b"estibaq-linked-disposition-prepared-v1\x00"+payload,hashlib.sha256).hexdigest()
+
+    def recover_disposition(self,scope,case_id,category,case_head,registry_id,registry_head,ticket,*,
+                            successor_id=None,tenant,roles,actor,categories=None):
+        """Apply both exact prepared events or confirm both exact committed events.
+
+        Caller must durably retain the ticket and trusted original parent/source
+        checkpoints before any attempt. No discovery/adoption of database heads.
+        A changed source head blocks first application; after a confirmed earlier
+        commit, current source validity is reported separately without rewriting.
+        """
+        case=self.cases._timeline(scope,case_id,category,categories,tenant,roles,actor,"case_recovery")
+        registry=self.sources._registry(scope,registry_id,tenant,roles,actor,"analyst")
+        case_head=_checkpoint(case_head); registry_head=_checkpoint(registry_head)
+        if successor_id is not None and (not _token(successor_id) or successor_id==case_id):
+            raise ValueError("invalid recovery successor")
+        child=self.cases._timeline(scope,successor_id,category,categories,tenant,roles,actor,"case_recovery") if successor_id else None
+        if not isinstance(ticket,dict) or set(ticket)!={"body","mac"} or not isinstance(ticket["body"],dict):
+            raise ValueError("invalid disposition recovery ticket")
+        try:
+            raw=json.dumps(ticket,ensure_ascii=False,allow_nan=False).encode("utf-8")
+            if len(raw)>MAX_TICKET_BYTES:
+                raise ValueError("disposition recovery ticket too large")
+            ticket=json.loads(raw)
+            body=ticket["body"]
+            valid=(isinstance(ticket["mac"],str) and hmac.compare_digest(ticket["mac"],self._disposition_ticket_mac(body))
+                   and body["schema"]=="linked-disposition-prepared-v1"
+                   and body["scope"]==list(self.cases._identity(case)) and body["category"]==category
+                   and body["taxonomy"]==sorted(case.categories) and body["registry_id"]==registry_id
+                   and _checkpoint(tuple(body["parent_base"]))==case_head and body["successor_id"]==successor_id)
+            prepared_registry=_checkpoint(tuple(body["registry_head"]))
+            parent_next=_checkpoint(tuple(body["parent_next"]))
+            parent_entry=body["parent_entry"]; parent_event=parent_entry["event"]
+            link=parent_event["correction_provenance"]
+            valid=valid and parent_next[0]==case_head[0]+1 and parent_entry["seq"]==parent_next[0] and parent_entry["mac"]==parent_next[1]
+            valid=valid and parent_event["event"]=="corrected_detection_disposed" and parent_event["target_seq"]==1
+            valid=valid and parent_event["successor_case_id"]==successor_id and link["registry_id"]==registry_id
+            valid=valid and tuple(link["registry_head"])==prepared_registry
+            child_entry=body["successor_entry"]
+            child_next=_checkpoint(tuple(body["successor_next"])) if child else None
+            if child:
+                ce=child_entry["event"]
+                valid=(valid and child_next[0]==1 and child_entry["seq"]==1 and child_entry["mac"]==child_next[1]
+                       and parent_event["disposition"]=="successor_opened"
+                       and parent_event["successor_opening_head"]==list(child_next)
+                       and ce["event"]=="detected" and ce["provenance"]==link
+                       and ce["evidence_digest"]==parent_event["corrected_digest"]
+                       and ce["supersedes"]==dict(case_id=case_id,approval_head=parent_event["approval_head"]))
+            else:
+                valid=valid and child_entry is None and body["successor_next"] is None
+                valid=valid and parent_event["successor_opening_head"] is None and parent_event["disposition"]=="corrected_screen_not_qualifying"
+        except (TypeError,ValueError,KeyError,RecursionError,OverflowError,AttributeError) as error:
+            raise ValueError("invalid disposition recovery ticket") from error
+        if not valid:
+            raise ValueError("invalid disposition recovery ticket")
+        auth=dict(tenant=tenant,roles=roles,actor=actor)
+        with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute("BEGIN IMMEDIATE")
+            self.sources._load(db,registry,registry_head)
+            # The signed preparation registry head must be an ancestor of the
+            # independently supplied current registry head.
+            if (prepared_registry[0]==0 or prepared_registry[0]>registry_head[0] or
+                registry._chain.entries[prepared_registry[0]-1]["mac"]!=prepared_registry[1]):
+                raise ValueError("disposition recovery registry history diverged")
+            self.cases._read(db,case)
+            if child:
+                self.cases._read(db,child)
+            parent_count=len(case._chain.entries)
+            child_count=len(child._chain.entries) if child else 0
+            issue=self._link_issue(registry,registry_head,dict(provenance=link,evidence_digest=parent_event["corrected_digest"]),auth)
+            if parent_count==case_head[0] and child_count==0:
+                events=case._events(case_head)
+                self.cases._require_not_disposed(events)
+                if registry_head!=prepared_registry or issue:
+                    raise ValueError("disposition recovery source head changed")
+                if child:
+                    child._events(empty_checkpoint())
+                    child._chain.entries.append(child_entry)
+                    child._events(child_next)
+                case._chain.entries.append(parent_entry)
+                case._events(parent_next)
+                if child:
+                    self.cases._insert(db,child,child_entry)
+                self.cases._insert(db,case,parent_entry)
+                status="applied"
+            elif parent_count==parent_next[0] and child_count==(1 if child else 0):
+                case._events(parent_next)
+                if case._chain.entries[-1]!=parent_entry:
+                    raise ValueError("disposition recovery parent entry mismatch")
+                if child:
+                    child._events(child_next)
+                    if child._chain.entries[0]!=child_entry:
+                        raise ValueError("disposition recovery successor entry mismatch")
+                status="already_committed"
+            else:
+                raise ValueError("disposition recovery heads diverged")
+        return dict(status=status,checkpoint=parent_next,successor_checkpoint=child_next,
+                    successor_case_id=successor_id,evidence_current=issue is None,evidence_issue=issue,
+                    auto_action=False)
 
     def impact(self,scope,registry_id,registry_head,inventory,*,tenant,roles,actor):
         """Read-only queue from caller's trusted scoped inventory, not DB discovery.

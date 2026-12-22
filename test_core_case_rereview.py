@@ -566,3 +566,211 @@ class ReReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"non-monotonic"):
             self.dispose(l,"case-2",now=_time(D,11))
         self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1 WHERE case_id='case-2'"),[(0,)])
+
+
+    def prepare_multi(self,l,successor_id="case-2",auth=None):
+        if auth is None:
+            auth=dict(tenant="demo",roles={"analyst","case_disposition_reviewer"},actor="disposer")
+        return self.store.prepare_disposition(*self.ident,self.cp,self.regid,self.h,3,l,self.r,"prepared-disposition",
+            successor_id=successor_id,now=_time(D,13),**auth)
+
+    def recover_multi(self,ticket,successor_id="case-2",auth=None,base=None,registry_head=None):
+        if auth is None:
+            auth=dict(tenant="demo",roles={"analyst","case_recovery"},actor="recovery")
+        return self.store.recover_disposition(*self.ident,base or self.cp,self.regid,registry_head or self.h,ticket,
+            successor_id=successor_id,**auth)
+
+    def test_multi_prepare_has_no_writes_and_recover_exact_events(self):
+        l=self.qualifying_correction()
+        before=self.raw("SELECT entry FROM case_events_v1 ORDER BY seq")
+        ticket=self.prepare_multi(l)
+        self.assertEqual(self.raw("SELECT entry FROM case_events_v1 ORDER BY seq"),before)
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1 WHERE case_id='case-2'"),[(0,)])
+        out=self.recover_multi(ticket)
+        self.assertEqual(out["status"],"applied")
+        self.assertEqual(out["checkpoint"],tuple(ticket["body"]["parent_next"]))
+        self.assertEqual(out["successor_checkpoint"],tuple(ticket["body"]["successor_next"]))
+        self.assertEqual(json.loads(self.raw("SELECT entry FROM case_events_v1 WHERE case_id='case-1' AND seq=4")[0][0]),ticket["body"]["parent_entry"])
+        self.assertEqual(json.loads(self.raw("SELECT entry FROM case_events_v1 WHERE case_id='case-2' AND seq=1")[0][0]),ticket["body"]["successor_entry"])
+        self.store=LinkedCaseStore(self.path,*self.keys)
+        again=self.recover_multi(ticket)
+        self.assertEqual(again["status"],"already_committed")
+        self.assertEqual(again["checkpoint"],out["checkpoint"])
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1"),[(5,)])
+
+    def test_multi_nonqualifying_ticket_has_no_child(self):
+        l=self.changed_revision(); self.approve(l)
+        ticket=self.prepare_multi(l,successor_id=None)
+        self.assertIsNone(ticket["body"]["successor_entry"])
+        out=self.recover_multi(ticket,successor_id=None)
+        self.assertEqual(out["status"],"applied")
+        self.assertIsNone(out["successor_checkpoint"])
+        self.assertEqual(self.recover_multi(ticket,successor_id=None)["status"],"already_committed")
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1"),[(4,)])
+
+    def child_multi_process(self,ticket,phase):
+        import os,sys,subprocess
+        journal=Path(self.tmp.name)/"pending-multi.json"
+        with journal.open("w",encoding="utf-8") as handle:
+            json.dump(dict(ticket=ticket,base=self.cp,registry=self.h),handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+        code="""import json,os,sys
+from quality_lab.core_linked_case_store import LinkedCaseStore
+from quality_lab.service_quality import Scope
+x=json.load(sys.stdin)
+with open(x['journal']) as f: intent=json.load(f)
+store=LinkedCaseStore(x['path'],*(bytes.fromhex(k) for k in x['keys']))
+if x['phase']=='before_commit':
+    original=store.cases._insert
+    def crash_before_parent(db,case,entry):
+        if case.case_id=='case-1':
+            os._exit(19)
+        return original(db,case,entry)
+    store.cases._insert=crash_before_parent
+store.recover_disposition(Scope('demo','delivery','support'),'case-1','delivery_delay',tuple(intent['base']),
+    'registry',tuple(intent['registry']),intent['ticket'],successor_id='case-2',
+    tenant='demo',roles={'analyst','case_recovery'},actor='child-recovery')
+os._exit(17)"""
+        process=subprocess.run([sys.executable,"-c",code],input=json.dumps(dict(path=str(self.path),journal=str(journal),
+            keys=[k.hex() for k in self.keys],phase=phase)),capture_output=True,text=True,timeout=10)
+        self.assertEqual(process.returncode,19 if phase=="before_commit" else 17,process.stderr)
+        self.store=LinkedCaseStore(self.path,*self.keys)
+        return json.loads(journal.read_text())["ticket"]
+
+    def test_multi_actual_process_exit_before_parent_commit(self):
+        l=self.qualifying_correction(); ticket=self.prepare_multi(l)
+        ticket=self.child_multi_process(ticket,"before_commit")
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1 WHERE case_id='case-2'"),[(0,)])
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1 WHERE case_id='case-1'"),[(3,)])
+        self.assertEqual(self.recover_multi(ticket)["status"],"applied")
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1"),[(5,)])
+
+    def test_multi_actual_process_exit_after_commit(self):
+        l=self.qualifying_correction(); ticket=self.prepare_multi(l)
+        ticket=self.child_multi_process(ticket,"after_commit")
+        self.assertEqual(self.recover_multi(ticket)["status"],"already_committed")
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1"),[(5,)])
+
+    def test_multi_rejects_tampering_and_other_child(self):
+        l=self.qualifying_correction(); ticket=self.prepare_multi(l)
+        forged=json.loads(json.dumps(ticket))
+        forged["body"]["successor_entry"]["event"]["baseline_records"]=999
+        with self.assertRaisesRegex(ValueError,"invalid disposition recovery ticket"):
+            self.recover_multi(forged)
+        with self.assertRaisesRegex(ValueError,"invalid disposition recovery ticket"):
+            self.recover_multi(ticket,successor_id="case-3")
+
+    def test_multi_rejects_role_and_cross_scope(self):
+        l=self.qualifying_correction(); ticket=self.prepare_multi(l)
+        for auth in (AN,dict(AN,roles={"case_recovery"}),dict(AN,tenant="other",roles={"analyst","case_recovery"})):
+            with self.assertRaises(PermissionError):
+                self.recover_multi(ticket,auth=auth)
+        from quality_lab.service_quality import Scope
+        with self.assertRaisesRegex(ValueError,"invalid disposition recovery ticket"):
+            self.store.recover_disposition(Scope("demo","other","support"),"case-1","delivery_delay",self.cp,
+                self.regid,self.h,ticket,successor_id="case-2",tenant="demo",roles={"analyst","case_recovery"},actor="recovery")
+
+    def test_multi_preparation_requires_disposition_reviewer(self):
+        l=self.qualifying_correction()
+        with self.assertRaises(PermissionError):
+            self.prepare_multi(l,auth=dict(AN,roles={"analyst","case_recovery"}))
+
+    def test_multi_changed_registry_blocks_first_application(self):
+        l=self.qualifying_correction(); ticket=self.prepare_multi(l)
+        self.attest("source-4","evidence-4",self.digest,_time(D,13))
+        with self.assertRaisesRegex(ValueError,"source head changed"):
+            self.recover_multi(ticket)
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1"),[(3,)])
+
+    def test_multi_stale_registry_head_blocks_recovery(self):
+        l=self.qualifying_correction(); ticket=self.prepare_multi(l); old=self.h
+        self.revoke("source-3",_time(D,14))
+        with self.assertRaisesRegex(ValueError,"checkpoint"):
+            self.recover_multi(ticket,registry_head=old)
+        with self.assertRaisesRegex(ValueError,"source head changed"):
+            self.recover_multi(ticket)
+
+    def test_multi_confirm_commit_after_source_revocation(self):
+        l=self.qualifying_correction(); ticket=self.prepare_multi(l)
+        self.recover_multi(ticket)
+        self.revoke("source-3",_time(D,14))
+        out=self.recover_multi(ticket)
+        self.assertEqual(out["status"],"already_committed")
+        self.assertFalse(out["evidence_current"])
+        self.assertEqual(out["evidence_issue"],"revoked_source")
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1"),[(5,)])
+
+    def test_multi_confirm_after_unrelated_registry_advance(self):
+        l=self.qualifying_correction(); ticket=self.prepare_multi(l)
+        self.recover_multi(ticket)
+        self.attest("source-4","evidence-4",self.digest,_time(D,14))
+        out=self.recover_multi(ticket)
+        self.assertEqual(out["status"],"already_committed")
+        self.assertTrue(out["evidence_current"])
+
+    def test_multi_divergent_parent_rejected(self):
+        l=self.qualifying_correction(); ticket=self.prepare_multi(l)
+        self.store.cases.apply(*self.ident,self.cp,"acknowledge",now=_time(D,13),**AN)
+        with self.assertRaisesRegex(ValueError,"diverged"):
+            self.recover_multi(ticket)
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1 WHERE case_id='case-2'"),[(0,)])
+
+    def test_multi_divergent_successor_rejected(self):
+        l=self.qualifying_correction(); ticket=self.prepare_multi(l)
+        self.store.apply_linked(self.scope,"case-2","delivery_delay",empty_checkpoint(),self.regid,self.h,
+            "open",l,self.r,D,evidence_id="evidence-3",now=_time(D,13),**AN)
+        with self.assertRaisesRegex(ValueError,"diverged"):
+            self.recover_multi(ticket)
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1 WHERE case_id='case-1'"),[(3,)])
+
+    def test_multi_partial_truncation_rejected_both_directions(self):
+        l=self.qualifying_correction(); ticket=self.prepare_multi(l)
+        self.recover_multi(ticket)
+        self.raw("DELETE FROM case_events_v1 WHERE case_id='case-2'")
+        with self.assertRaisesRegex(ValueError,"diverged"):
+            self.recover_multi(ticket)
+        self.raw("INSERT INTO case_events_v1 (tenant,service,channel,case_id,seq,entry) VALUES (?,?,?,?,?,?)",
+                 ("demo","delivery","support","case-2",1,json.dumps(ticket["body"]["successor_entry"])))
+        self.raw("DELETE FROM case_events_v1 WHERE case_id='case-1' AND seq=4")
+        with self.assertRaisesRegex(ValueError,"diverged"):
+            self.recover_multi(ticket)
+
+    def test_multi_successor_advance_requires_new_trusted_head(self):
+        l=self.qualifying_correction(); ticket=self.prepare_multi(l); out=self.recover_multi(ticket)
+        self.store.cases.apply(self.scope,"case-2","delivery_delay",out["successor_checkpoint"],"acknowledge",now=_time(D,14),**AN)
+        with self.assertRaisesRegex(ValueError,"diverged"):
+            self.recover_multi(ticket)
+
+    def test_multi_competing_intents_only_one_commits(self):
+        l=self.qualifying_correction()
+        a=self.prepare_multi(l,"case-2"); b=self.prepare_multi(l,"case-3")
+        self.recover_multi(a)
+        with self.assertRaisesRegex(ValueError,"diverged"):
+            self.recover_multi(b,"case-3")
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1 WHERE case_id='case-3'"),[(0,)])
+
+    def test_multi_wrong_trusted_base_rejected(self):
+        l=self.qualifying_correction(); ticket=self.prepare_multi(l)
+        with self.assertRaisesRegex(ValueError,"invalid disposition recovery ticket"):
+            self.recover_multi(ticket,base=empty_checkpoint())
+
+    def test_multi_rejects_other_ticket_schema(self):
+        l=self.qualifying_correction()
+        ticket=self.store.cases.prepare(*self.ident,self.cp,"acknowledge",now=_time(D,13),**AN)
+        with self.assertRaisesRegex(ValueError,"invalid disposition recovery ticket"):
+            self.recover_multi(ticket)
+
+    def test_multi_demo_roundtrip(self):
+        out=run_rereview_demo(D+timedelta(days=1),changed=True,disposition="qualifying",recover=True)
+        self.assertEqual((out["first"],out["second"],out["parent_events"],out["child_events"],out["link_status"]),
+            ("applied","already_committed",4,1,"verified_opening_link"))
+
+    def test_multi_concurrent_retries_exactly_once(self):
+        from concurrent.futures import ThreadPoolExecutor
+        l=self.qualifying_correction(); ticket=self.prepare_multi(l)
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results=list(executor.map(lambda _: self.recover_multi(ticket),range(2)))
+        self.assertEqual(sorted(r["status"] for r in results),["already_committed","applied"])
+        self.assertEqual(results[0]["checkpoint"],results[1]["checkpoint"])
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1"),[(5,)])

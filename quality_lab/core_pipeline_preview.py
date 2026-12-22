@@ -227,6 +227,11 @@ def render(st):
             st.write('التقييم المصحح المستوفي: حالة جديدة واحدة بقرار صريح')
         if nonqualifying['new_cases']==0 and nonqualifying['historical_frozen']:
             st.write('التقييم المصحح غير المستوفي: لا حالة جديدة والسجل السابق محفوظ')
+        recovered=run_rereview_demo(now.date(),changed=True,disposition="qualifying",recover=True)
+        if recovered['first']=='applied' and recovered['second']=='already_committed':
+            st.write('استعادة قرار التصحيح: حفظ واحد وتأكيد دون تكرار')
+        if recovered['link_status']=='verified_opening_link':
+            st.write(f"سجل الاستعادة: {recovered['parent_events']} أحداث سابقة و{recovered['child_events']} حدث جديد")
         st.caption('تحقق اصطناعي؛ لا إثبات لصحة مصدر خارجي أو مراجعة بشرية فعلية.')
         st.caption('قاعدة مؤقتة للمحاكاة فقط؛ لا تخزين لبيانات المستخدمين.')
     st.caption('بيانات اصطناعية، لا إجراء أو مراجعة بشرية فعلية، ولا استنتاج سببي.')

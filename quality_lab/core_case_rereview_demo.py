@@ -1,4 +1,6 @@
 """Revalidate one synthetic case from an independently attested replacement receipt."""
+import json
+import os
 from datetime import timedelta
 from dataclasses import replace
 from pathlib import Path
@@ -11,7 +13,9 @@ from quality_lab.core_case_store import empty_checkpoint
 from quality_lab.core_linked_case_store import LinkedCaseStore
 
 
-def run_rereview_demo(as_of, *, changed=False, disposition=None):
+def run_rereview_demo(as_of, *, changed=False, disposition=None, recover=False):
+    if recover and disposition!="qualifying":
+        raise ValueError("recovery demo requires qualifying disposition")
     day=as_of-timedelta(days=1)
     l,r,scope=example(day)
     reg=dict(tenant="demo",roles={"source_registrar"},actor="demo-registrar")
@@ -53,6 +57,27 @@ def run_rereview_demo(as_of, *, changed=False, disposition=None):
             approved=store.approve_correction(*ident,cp,registry_id,h,2,alternative,r,"fixture-correction",
                 now=_time(day,12),tenant="demo",roles={"analyst","case_correction_reviewer"},actor="demo-corrector")
             if disposition is not None:
+                if recover:
+                    base=approved["checkpoint"]
+                    ticket=store.prepare_disposition(*ident,base,registry_id,h,3,alternative,r,"fixture-disposition",
+                        successor_id="case-successor",now=_time(day,13),tenant="demo",
+                        roles={"analyst","case_disposition_reviewer"},actor="demo-disposer")
+                    journal=Path(tmp)/"pending.json"
+                    with journal.open("w",encoding="utf-8") as handle:
+                        json.dump(dict(ticket=ticket,base=base,registry=h),handle)
+                        handle.flush()
+                        os.fsync(handle.fileno())
+                    intent=json.loads(journal.read_text())
+                    auth=dict(successor_id="case-successor",tenant="demo",roles={"analyst","case_recovery"},actor="demo-recovery")
+                    first=store.recover_disposition(*ident,tuple(intent["base"]),registry_id,tuple(intent["registry"]),intent["ticket"],**auth)
+                    restored=LinkedCaseStore(path,*keys)
+                    second=restored.recover_disposition(*ident,tuple(intent["base"]),registry_id,tuple(intent["registry"]),intent["ticket"],**auth)
+                    projected=restored.impact(scope,registry_id,h,{ident[1]:("delivery_delay",second["checkpoint"],None),
+                        "case-successor":("delivery_delay",second["successor_checkpoint"],None)},**an)
+                    parent=next(c for c in projected["cases"] if c["case_id"]==ident[1])
+                    return dict(first=first["status"],second=second["status"],parent_events=second["checkpoint"][0],
+                                child_events=second["successor_checkpoint"][0],link_status=parent["dispositions"][0]["link_status"],
+                                evidence_current=second["evidence_current"],synthetic=True)
                 outcome=store.dispose_corrected_detection(*ident,approved["checkpoint"],registry_id,h,3,alternative,r,
                     "fixture-disposition",successor_id="case-successor" if disposition=="qualifying" else None,
                     now=_time(day,13),tenant="demo",roles={"analyst","case_disposition_reviewer"},actor="demo-disposer")
