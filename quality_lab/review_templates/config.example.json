@@ -1,0 +1,13 @@
+{
+  "tenant": "REPLACE_WITH_PRIVATE_LAB_ID",
+  "steward_id": "REPLACE_WITH_DISTINCT_STEWARD",
+  "reviewer_ids": [
+    "REPLACE_WITH_REVIEWER_1",
+    "REPLACE_WITH_REVIEWER_2"
+  ],
+  "adjudicator_id": "REPLACE_WITH_DISTINCT_ADJUDICATOR",
+  "model_author_ids": [
+    "REPLACE_WITH_MODEL_AUTHOR"
+  ],
+  "independent_human_synthetic_only": false
+}
