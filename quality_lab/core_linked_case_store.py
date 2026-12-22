@@ -4,16 +4,26 @@ Caller supplies independently trusted latest heads and authenticated roles.
 Historical states are not rewritten or automatically reopened.
 """
 import sqlite3
-from datetime import datetime,timezone
+from datetime import date,datetime,timezone
 from contextlib import closing
-from quality_lab.core_case_store import CaseStore,_checkpoint
+from quality_lab.core_case_store import CaseStore,_checkpoint,MAX_EVENTS
 from quality_lab.core_source_store import SourceStore
+from quality_lab.core_alert_review import review_escalation
+from quality_lab.core_case_timeline import _token
 
 MAX_INVENTORY=100
 
 
 def _links(events):
-    return [(i,e) for i,e in enumerate(events,1) if e["event"] in ("detected","measured")]
+    """Projection of original accepted events and append-only revalidations."""
+    linked={i:e for i,e in enumerate(events,1) if e["event"] in ("detected","measured")}
+    for event in events:
+        if event["event"]=="evidence_revalidated":
+            seq=event["target_seq"]
+            if seq not in linked:
+                raise ValueError("invalid revalidation target")
+            linked[seq]=dict(linked[seq],provenance=event["replacement"])
+    return list(linked.items())
 
 
 class LinkedCaseStore:
@@ -103,6 +113,95 @@ class LinkedCaseStore:
             self.cases._insert(db,case,case._chain.entries[-1])
         return head
 
+    def re_review(self,scope,case_id,category,case_head,registry_id,registry_head,target_seq,
+                  evidence_id,ledger,rows,decision_ref,*,tenant,roles,actor,now,categories=None):
+        """Recompute the original period and append a separate reviewer decision.
+
+        A corroborated replacement can restore a link only for the identical
+        canonical projection and unchanged original counts. Changed data is
+        recorded as a new-assessment requirement, never a rewrite.
+        """
+        case=self.cases._timeline(scope,case_id,category,categories,tenant,roles,actor,"case_evidence_reviewer")
+        registry=self.sources._registry(scope,registry_id,tenant,roles,actor,"analyst")
+        case_head=_checkpoint(case_head); registry_head=_checkpoint(registry_head)
+        if type(target_seq) is not int or target_seq<1 or not _token(evidence_id) or not _token(decision_ref):
+            raise ValueError("invalid re-review references")
+        if not isinstance(now,datetime) or now.utcoffset() is None:
+            raise ValueError("aware re-review time required")
+        now=now.astimezone(timezone.utc)
+        if case_head[0]>=MAX_EVENTS:
+            raise ValueError("case event limit")
+        auth=dict(tenant=tenant,roles=roles,actor=actor)
+        with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute("BEGIN IMMEDIATE")
+            self.cases._load(db,case,case_head)
+            self.sources._load(db,registry,registry_head)
+            events=case._events(case_head)
+            source_events=registry._events(registry_head)
+            if source_events and datetime.fromisoformat(source_events[-1]["at"])>now.astimezone(timezone.utc):
+                raise ValueError("re-review predates registry evidence")
+            target=dict(_links(events)).get(target_seq)
+            if not target or not target.get("provenance"):
+                raise ValueError("unknown linked measurement")
+            issue=self._link_issue(registry,registry_head,target,auth)
+            if issue not in ("revoked_source","withdrawn_evidence"):
+                raise ValueError("only revoked or withdrawn evidence can be re-reviewed")
+            old=target["provenance"]
+            if evidence_id==old["evidence_id"]:
+                raise ValueError("distinct replacement receipt required")
+            receipt=self._receipt(registry,registry_head,evidence_id,auth)
+            if receipt["state"]!="corroborated" or receipt["artifact_kind"]!="weekly_manifest":
+                raise ValueError("active corroborated manifest required")
+            old_evidence,old_review,_=registry._evidence(source_events,old["evidence_id"])
+            new_evidence,new_review,_=registry._evidence(source_events,evidence_id)
+            if old_evidence["source_id"]==new_evidence["source_id"]:
+                raise ValueError("replacement must use a different source")
+            source,origin,_=registry._source(source_events,new_evidence["source_id"])
+            excluded={e["actor"] for e in events if e["event"] not in ("evidence_revalidated","evidence_revision_required")}
+            old_source,old_origin,_=registry._source(source_events,old_evidence["source_id"])
+            excluded.update(e["actor"] for e in (source,origin,new_evidence,new_review,old_source,old_origin,old_evidence,old_review) if e)
+            if actor in excluded:
+                raise PermissionError("separate case evidence reviewer required")
+            end=date.fromisoformat(target["screening_end"] if target["event"]=="detected" else target["followup_end"])
+            result=review_escalation(ledger,rows,scope,end,now.astimezone(timezone.utc).date(),
+                                     tenant=tenant,roles=roles,categories=case.categories)
+            if result["status"]!="review_only":
+                raise ValueError("replacement measurement unavailable")
+            if receipt["digest"]!=result["evidence_digest"]:
+                raise ValueError("replacement evidence digest mismatch")
+            chosen=next(x for x in result["category_results"] if x["category"]==category)
+            c,n=chosen["current_records"],result["current_transactions"]
+            if target["event"]=="detected":
+                old_c,old_n=target["baseline_records"],target["baseline_transactions"]
+                qualifies=category in result["review_candidates"]
+            else:
+                old_c,old_n=target["followup_records"],target["followup_transactions"]
+                base=events[0]
+                qualifies=(c*base["baseline_transactions"]<base["baseline_records"]*n
+                           and c*target["previous_transactions"]<target["previous_records"]*n)
+            original_qualifies=target["event"]=="detected" or target["state"]=="measured"
+            same=(receipt["digest"]==target["evidence_digest"] and (c,n)==(old_c,old_n)
+                  and qualifies==original_qualifies)
+            replacement=dict(registry_id=registry_id,registry_head=list(registry_head),evidence_id=evidence_id)
+            # Preserve historical state and original measurement. Changed data
+            # gets a durable decision but does not unblock the old case.
+            data=dict(target_seq=target_seq,prior_provenance=old,
+                      replacement=replacement,previous_issue=issue,decision_ref=decision_ref,
+                      recalculated_digest=result["evidence_digest"],recalculated_records=c,
+                      recalculated_transactions=n,recalculated_rate=round(1000*c/n,2),
+                      recalculated_qualifies=qualifies,
+                      original_digest=target["evidence_digest"],original_records=old_c,
+                      original_transactions=old_n,requires_new_assessment=not same)
+            if "cycle" in events[-1]:
+                data["cycle"]=events[-1]["cycle"]
+            kind="evidence_revalidated" if same else "evidence_revision_required"
+            head=case._append(events,now,actor,kind,events[-1]["state"],**data)
+            case._events(head)
+            self.cases._insert(db,case,case._chain.entries[-1])
+        return dict(status="revalidated" if same else "new_assessment_required",checkpoint=head,
+                    recalculated_rate=data["recalculated_rate"],recalculated_qualifies=qualifies,
+                    historical_state=events[-1]["state"],auto_action=False)
+
     def impact(self,scope,registry_id,registry_head,inventory,*,tenant,roles,actor):
         """Read-only queue from caller's trusted scoped inventory, not DB discovery.
 
@@ -128,6 +227,9 @@ class LinkedCaseStore:
                 state=events[-1]["state"] if events else "not_opened"
                 result.append(dict(case_id=case_id,state=state,evidence_events=len(links),linked_events=sum(bool(e.get("provenance")) for _,e in links),
                                    status="requires_re_review" if issues else "current" if links else "not_opened",
-                                   issues=issues,auto_reopened=False,auto_action=False))
+                                   issues=issues,re_review_decisions=[dict(seq=e["target_seq"],decision=e["event"],
+                                       recalculated_rate=e["recalculated_rate"],requires_new_assessment=e["requires_new_assessment"])
+                                       for e in events if e["event"] in ("evidence_revalidated","evidence_revision_required")],
+                                   auto_reopened=False,auto_action=False))
         return dict(synthetic=True,inspected=len(result),requires_re_review=sum(x["status"]=="requires_re_review" for x in result),
                     cases=result,inventory_complete=False,auto_action=False)

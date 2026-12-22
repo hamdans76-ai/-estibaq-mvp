@@ -9,6 +9,7 @@ from quality_lab.core_case_store_demo import run_persistence_demo
 from quality_lab.core_case_recovery_demo import recovery_demo
 from quality_lab.core_source_demo import run_source_demo
 from quality_lab.core_linked_case_demo import run_linked_demo
+from quality_lab.core_case_rereview_demo import run_rereview_demo
 from quality_lab.core_pipeline import run
 from quality_lab.core_knowledge import Document
 
@@ -210,6 +211,12 @@ def render(st):
         st.write(f"الحالات المتأثرة بسحب المصدر: {linked['after']} من {linked['inspected']}")
         if linked['before']==0 and linked['after']==1 and linked['case_states']==['detected','detected']:
             st.write('إعادة المراجعة مطلوبة دون تغيير الحالة التاريخية')
+        rereview=run_rereview_demo(now.date())
+        if rereview['status']=='revalidated':
+            st.write('استبدال الدليل: إعادة تحقق مطابقة للقياس الأصلي')
+        st.write(f"الحالات المحتاجة لإعادة المراجعة: {rereview['before']} ← {rereview['after']}")
+        if rereview['state']=='detected':
+            st.caption('حالة التصاعد التاريخية لم تتغير.')
         st.caption('تحقق اصطناعي؛ لا إثبات لصحة مصدر خارجي أو مراجعة بشرية فعلية.')
         st.caption('قاعدة مؤقتة للمحاكاة فقط؛ لا تخزين لبيانات المستخدمين.')
     st.caption('بيانات اصطناعية، لا إجراء أو مراجعة بشرية فعلية، ولا استنتاج سببي.')

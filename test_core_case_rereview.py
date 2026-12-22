@@ -1,0 +1,239 @@
+import json
+import sqlite3
+import unittest
+from contextlib import closing
+from dataclasses import replace
+from datetime import date,timedelta
+from pathlib import Path
+from secrets import token_bytes
+from tempfile import TemporaryDirectory
+from quality_lab.core_alert_demo import example
+from quality_lab.core_alert_review import review_escalation
+from quality_lab.core_case_demo import _time,followup_fixture
+from quality_lab.core_case_store import empty_checkpoint
+from quality_lab.core_linked_case_store import LinkedCaseStore
+from quality_lab.core_case_rereview_demo import run_rereview_demo
+
+D=date(2026,12,2)
+REG=dict(tenant="demo",roles={"source_registrar"},actor="registrar")
+ORI=dict(tenant="demo",roles={"source_verifier"},actor="origin")
+SUB=dict(tenant="demo",roles={"evidence_submitter"},actor="submitter")
+REV=dict(tenant="demo",roles={"evidence_reviewer"},actor="reviewer")
+AN=dict(tenant="demo",roles={"analyst"},actor="analyst")
+OWN=dict(tenant="demo",roles={"case_owner"},actor="owner")
+VER=dict(tenant="demo",roles={"analyst","case_verifier"},actor="verifier")
+CLOSE=dict(tenant="demo",roles={"analyst","case_reviewer"},actor="closer")
+RR=dict(tenant="demo",roles={"analyst","case_evidence_reviewer"},actor="rereviewer")
+
+
+class ReReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path=Path(self.tmp.name)/"rereview.sqlite"
+        self.keys=(token_bytes(32),token_bytes(32))
+        self.store=LinkedCaseStore(self.path,*self.keys)
+        self.l,self.r,self.scope=example(D)
+        self.regid="registry"
+        self.h=empty_checkpoint()
+        self.cp=empty_checkpoint()
+        self.ident=(self.scope,"case-1","delivery_delay")
+        self.digest=self.review_digest(self.l,self.r,D)
+        self.attest("source-1","evidence-1",self.digest,_time(D,8))
+        self.attest("source-2","evidence-2",self.digest,_time(D,8))
+        self.cp=self.store.apply_linked(*self.ident,self.cp,self.regid,self.h,"open",
+            self.l,self.r,D,evidence_id="evidence-1",now=_time(D,9),**AN)
+
+    def raw(self,sql,args=()):
+        with closing(sqlite3.connect(self.path)) as db,db:
+            return db.execute(sql,args).fetchall()
+
+    def review_digest(self,l,r,end):
+        return review_escalation(l,r,self.scope,end,end,tenant="demo",roles={"analyst"},categories={"delivery_delay"})["evidence_digest"]
+
+    def source(self,operation,*args,now,auth):
+        self.h=self.store.sources.apply(self.scope,self.regid,self.h,operation,*args,now=now,**auth)
+
+    def attest(self,source,evidence,digest,now,kind="weekly_manifest"):
+        self.source("register",source,"internal_record","identity-"+source,now=now,auth=REG)
+        self.source("attest",source,"origin-"+source,now=now,auth=ORI)
+        self.source("submit",source,evidence,kind,digest,now=now,auth=SUB)
+        self.source("review",evidence,digest,"corroborated","review-"+evidence,now=now,auth=REV)
+
+    def revoke(self,source="source-1",now=None):
+        self.source("revoke",source,"reason",now=now or _time(D,10),auth=ORI)
+
+    def replace(self,receipt="evidence-2",seq=1,l=None,r=None,now=None,auth=RR,head=None):
+        out=self.store.re_review(*self.ident,self.cp,self.regid,head or self.h,seq,receipt,
+            self.l if l is None else l,self.r if r is None else r,"decision",
+            now=now or _time(D,11),**auth)
+        self.cp=out["checkpoint"]
+        return out
+
+    def impact(self):
+        return self.store.impact(self.scope,self.regid,self.h,{"case-1":("delivery_delay",self.cp,None)},**AN)["cases"][0]
+
+    def summary(self):
+        return self.store.cases.summary(*self.ident,self.cp,**AN)
+
+    def implement(self):
+        self.cp=self.store.cases.apply(*self.ident,self.cp,"acknowledge",now=_time(D,11),**AN)
+        self.cp=self.store.cases.apply(*self.ident,self.cp,"assign","owner","action",now=_time(D,13),**AN)
+        self.cp=self.store.cases.apply(*self.ident,self.cp,"implement","implementation",now=_time(D+timedelta(days=1),13),**OWN)
+
+    def measure(self,kind="decrease"):
+        self.implement()
+        self.ml,self.mr,self.end=followup_fixture(D,kind=kind)
+        digest=self.review_digest(self.ml,self.mr,self.end)
+        self.attest("followup-1","measurement-1",digest,_time(self.end,8))
+        self.attest("followup-2","measurement-2",digest,_time(self.end,8))
+        self.cp=self.store.apply_linked(*self.ident,self.cp,self.regid,self.h,"measure",self.ml,self.mr,
+            evidence_id="measurement-1",now=_time(self.end,9),**VER)
+
+    def test_demo_roundtrip(self):
+        x=run_rereview_demo(D+timedelta(days=1))
+        self.assertEqual((x["before"],x["after"],x["status"],x["state"],x["rate"],x["events"]),
+                         (1,0,"revalidated","detected",11.43,2))
+
+    def test_preserves_original_signed_entry(self):
+        raw=self.raw("SELECT entry FROM case_events_v1 WHERE seq=1")
+        self.revoke()
+        self.assertEqual(self.impact()["status"],"requires_re_review")
+        out=self.replace()
+        self.assertEqual(out["status"],"revalidated")
+        self.assertEqual(self.raw("SELECT entry FROM case_events_v1 WHERE seq=1"),raw)
+        self.assertEqual(self.impact()["status"],"current")
+        self.assertEqual(self.summary()["baseline_rate"],11.43)
+        self.assertEqual(self.summary()["state"],"detected")
+
+    def test_no_replacement_if_current(self):
+        with self.assertRaisesRegex(ValueError,"only revoked"):
+            self.replace()
+
+    def test_changed_projection_records_new_assessment(self):
+        self.revoke()
+        l=list(self.l); l[-1]=replace(l[-1],coverage_ref="different")
+        self.attest("source-3","evidence-3",self.review_digest(l,self.r,D),_time(D,10))
+        out=self.replace(receipt="evidence-3",l=l)
+        self.assertEqual(out["status"],"new_assessment_required")
+        self.assertEqual(self.impact()["status"],"requires_re_review")
+        self.assertEqual(self.impact()["re_review_decisions"][0]["decision"],"evidence_revision_required")
+        self.assertEqual(self.summary()["baseline_rate"],11.43)
+
+    def test_changed_counts_recompute_candidate_without_rewriting(self):
+        self.revoke()
+        # Increase exposure with unchanged complaint counts; new rate will not trigger.
+        l=[replace(x,transactions=x.transactions*6) if x.day>=D-timedelta(days=7) else x for x in self.l]
+        self.attest("source-3","evidence-3",self.review_digest(l,self.r,D),_time(D,10))
+        out=self.replace(receipt="evidence-3",l=l)
+        self.assertEqual((out["status"],out["recalculated_qualifies"],out["recalculated_rate"]),
+                         ("new_assessment_required",False,1.90))
+        self.assertEqual(self.summary()["baseline_rate"],11.43)
+
+    def test_receipt_digest_mismatch(self):
+        self.revoke()
+        l=list(self.l); l[-1]=replace(l[-1],coverage_ref="different")
+        with self.assertRaisesRegex(ValueError,"digest mismatch"):
+            self.replace(l=l)
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1"),[(1,)])
+
+    def test_incomplete_manifest_rejected(self):
+        self.revoke()
+        with self.assertRaisesRegex(ValueError,"unavailable"):
+            self.replace(l=self.l[:-1])
+
+    def test_revoked_replacement_rejected(self):
+        self.revoke(); self.revoke("source-2")
+        with self.assertRaisesRegex(ValueError,"active corroborated"):
+            self.replace()
+
+    def test_unreviewed_replacement_rejected(self):
+        self.revoke()
+        self.source("submit","source-2","pending","weekly_manifest",self.digest,now=_time(D,10),auth=SUB)
+        with self.assertRaisesRegex(ValueError,"active corroborated"):
+            self.replace(receipt="pending")
+
+    def test_same_source_replacement_rejected(self):
+        self.source("submit","source-1","same-source","weekly_manifest",self.digest,now=_time(D,10),auth=SUB)
+        self.source("review","same-source",self.digest,"corroborated","review-same",now=_time(D,10),auth=REV)
+        self.source("withdraw","evidence-1","reason",now=_time(D,10),auth=REV)
+        with self.assertRaisesRegex(ValueError,"different source"):
+            self.replace(receipt="same-source")
+
+    def test_wrong_role_and_tenant(self):
+        self.revoke()
+        for auth in (AN,dict(RR,tenant="other"),dict(RR,roles={"case_evidence_reviewer"})):
+            with self.assertRaises(PermissionError):
+                self.replace(auth=auth)
+
+    def test_no_conflicted_reviewer(self):
+        self.revoke()
+        for actor in ("analyst","registrar","origin","submitter","reviewer"):
+            with self.assertRaises(PermissionError):
+                self.replace(auth=dict(RR,actor=actor))
+
+    def test_stale_registry(self):
+        old=self.h
+        self.revoke()
+        with self.assertRaisesRegex(ValueError,"checkpoint"):
+            self.replace(head=old)
+
+    def test_unknown_target(self):
+        self.revoke()
+        with self.assertRaisesRegex(ValueError,"unknown linked"):
+            self.replace(seq=9)
+
+    def test_backdated_rereview(self):
+        self.revoke()
+        with self.assertRaisesRegex(ValueError,"predates"):
+            self.replace(now=_time(D,9))
+
+    def test_replacement_revocation_requeues_and_second_revalidation(self):
+        self.revoke(); self.replace()
+        self.attest("source-3","evidence-3",self.digest,_time(D,12))
+        self.revoke("source-2",_time(D,12))
+        self.assertEqual(self.impact()["status"],"requires_re_review")
+        self.replace(receipt="evidence-3",now=_time(D,13))
+        self.assertEqual(self.impact()["status"],"current")
+        self.assertEqual(len(self.impact()["re_review_decisions"]),2)
+
+    def test_measurement_revalidation_allows_closure(self):
+        self.measure()
+        self.revoke("followup-1",_time(self.end,10))
+        self.replace(receipt="measurement-2",seq=5,l=self.ml,r=self.mr,now=_time(self.end,11))
+        self.cp=self.store.apply_linked(*self.ident,self.cp,self.regid,self.h,"close","decision",now=_time(self.end,12),**CLOSE)
+        self.assertEqual(self.summary()["state"],"reviewed_closed")
+        self.assertEqual(self.summary()["followup_rate"],2.86)
+
+    def test_historically_closed_state_preserved(self):
+        self.measure()
+        self.cp=self.store.apply_linked(*self.ident,self.cp,self.regid,self.h,"close","decision",now=_time(self.end,11),**CLOSE)
+        self.revoke("source-1",_time(self.end,12))
+        self.replace(now=_time(self.end,13))
+        self.assertEqual(self.summary()["state"],"reviewed_closed")
+        self.assertEqual(self.impact()["status"],"current")
+
+    def test_multiple_issues_only_target_resolved(self):
+        self.measure()
+        self.revoke("source-1",_time(self.end,10))
+        self.revoke("followup-1",_time(self.end,10))
+        self.replace(now=_time(self.end,11))
+        self.assertEqual(self.impact()["issues"],[dict(seq=5,cycle=1,reason="revoked_source")])
+        self.assertEqual(self.impact()["status"],"requires_re_review")
+
+    def test_needs_followup_state_can_reassign_after_revalidation(self):
+        self.measure("increase")
+        self.revoke("followup-1",_time(self.end,10))
+        self.replace(receipt="measurement-2",seq=5,l=self.ml,r=self.mr,now=_time(self.end,11))
+        self.assertEqual(self.summary()["state"],"needs_followup")
+        self.cp=self.store.cases.apply(*self.ident,self.cp,"reassign","owner","action2","revision",
+                                       now=_time(self.end,12),**AN)
+        self.assertEqual(self.summary()["state"],"assigned")
+
+    def test_tamper_revalidation(self):
+        self.revoke(); self.replace()
+        e=json.loads(self.raw("SELECT entry FROM case_events_v1 WHERE seq=2")[0][0])
+        e["event"]["replacement"]["evidence_id"]="forged"
+        self.raw("UPDATE case_events_v1 SET entry=? WHERE seq=2",(json.dumps(e),))
+        with self.assertRaisesRegex(ValueError,"checkpoint"):
+            self.impact()

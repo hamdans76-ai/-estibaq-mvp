@@ -105,3 +105,12 @@ class QualityPreviewTests(unittest.TestCase):
                       'الحالات المتأثرة بسحب المصدر: 1 من 2',
                       'إعادة المراجعة مطلوبة دون تغيير الحالة التاريخية'):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
+
+    def test_rereview_preview(self):
+        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        self.assertEqual(len(app.exception),0)
+        self.assertFalse(any('استبدال الدليل: إعادة تحقق' in m.value for m in app.markdown))
+        app.checkbox[0].check().run()
+        self.assertEqual(len(app.exception),0)
+        for label in ('استبدال الدليل: إعادة تحقق مطابقة للقياس الأصلي','الحالات المحتاجة لإعادة المراجعة: 1 ← 0'):
+            self.assertTrue(any(label in m.value for m in app.markdown),label)
