@@ -78,3 +78,71 @@ class PairCSVTests(unittest.TestCase):
     def test_git_directory_rejected(self):
         (self.root/".git").mkdir()
         with self.assertRaises(ValueError):private_dir(self.root)
+
+    def test_near_exclusion_blocks_prepare_and_private_screen(self):
+        text="الشحنة تأخرت عن الموعد المحدد ولم تصل حتى نهاية الأسبوع"
+        self.edit("pairs.csv",PAIR_FIELDS,lambda d:d[0].update(left=text))
+        self.edit("exclusions.csv",EXCLUSION_FIELDS,lambda d:d[0].update(text=text+" هذا"))
+        result=screen_files(self.root)
+        self.assertEqual(result["near_matches"],1)
+        self.assertEqual(result["affected_candidate_pairs"],1)
+        self.assertEqual(result["by_partition"],{"training":1})
+        self.assertNotIn(text,json.dumps(result,ensure_ascii=False))
+        path=self.root/"private_lexical_screen.csv"
+        self.assertEqual(path.stat().st_mode & 0o777,0o600)
+        self.assertEqual(rows(path,MATCH_FIELDS)[0]["other_partition"],"training")
+        self.assertNotIn(text,path.read_text())
+        with self.assertRaises(ValueError):load_batch(self.root)
+        self.assertFalse((self.root/"reviewer_1.csv").exists())
+    def test_cross_candidate_near_match_blocks_both(self):
+        text="الشحنة تأخرت عن الموعد المحدد ولم تصل حتى نهاية الأسبوع"
+        self.edit("pairs.csv",PAIR_FIELDS,lambda d:(d[0].update(left=text),d[1].update(left=text+" هذا")))
+        result=screen_files(self.root)
+        self.assertEqual(result["by_partition"],{"candidate":1})
+        self.assertEqual(result["affected_candidate_pairs"],2)
+        with self.assertRaises(ValueError):load_batch(self.root)
+    def test_within_pair_paraphrase_allowed(self):
+        text="الشحنة تأخرت عن الموعد المحدد ولم تصل حتى نهاية الأسبوع"
+        self.edit("pairs.csv",PAIR_FIELDS,lambda d:d[0].update(left=text,right=text+" هذا"))
+        result=screen_files(self.root)
+        self.assertEqual(result["near_matches"],0)
+        self.assertEqual(len(load_batch(self.root).cases),2)
+        with self.assertRaises(FileExistsError):screen_files(self.root)
+    def test_screen_prior_evaluation_not_just_training(self):
+        text="تم خصم مبلغ الاشتراك من الحساب مرتين دون طلب التجديد"
+        self.edit("pairs.csv",PAIR_FIELDS,lambda d:d[0].update(left=text))
+        self.edit("exclusions.csv",EXCLUSION_FIELDS,lambda d:d[2].update(text=text+" هذا"))
+        result=screen_files(self.root)
+        self.assertEqual(result["by_partition"],{"prior_evaluation":1})
+    def test_empty_and_partial_progress_counts_no_labels(self):
+        b=load_batch(self.root)
+        self.assertEqual(review_progress(self.root,b,b.manifest_sha256)["both_reviewed_pairs"],0)
+        packet_files(self.root,b)
+        self.fill("reviewer_1.csv")
+        result=review_progress(self.root,b,b.manifest_sha256)
+        self.assertEqual((result["reviewer_1_valid"],result["reviewer_2_valid"]),(2,0))
+        self.assertEqual(result["both_reviewed_shortfall"],200)
+        self.assertNotIn("disagreements",result)
+        self.fill("reviewer_2.csv")
+        self.edit("reviewer_2.csv",REVIEW_FIELDS,lambda d:d[0].update(left_issue="",right_issue="",relation=""))
+        result=review_progress(self.root,b,b.manifest_sha256)
+        self.assertEqual(result["both_reviewed_pairs"],1)
+        self.assertEqual(result["both_reviewed_shortfall"],199)
+        with self.assertRaises(ValueError):disagreement_packet(self.root,b,b.manifest_sha256)
+    def test_progress_validates_partial_labels_and_pinned_digest(self):
+        b=load_batch(self.root);packet_files(self.root,b)
+        with self.assertRaises(ValueError):review_progress(self.root,b,"wrong")
+        self.edit("reviewer_1.csv",REVIEW_FIELDS,lambda d:d[0].update(left_issue="delivery_delay"))
+        with self.assertRaises(ValueError):review_progress(self.root,b,b.manifest_sha256)
+    def test_progress_rejects_tampered_even_unanswered_row(self):
+        b=load_batch(self.root);packet_files(self.root,b)
+        self.edit("reviewer_1.csv",REVIEW_FIELDS,lambda d:d[0].update(right="بدل النص"))
+        with self.assertRaises(ValueError):review_progress(self.root,b,b.manifest_sha256)
+    def test_full_progress_does_not_certify_gold(self):
+        b=load_batch(self.root);packet_files(self.root,b)
+        self.fill("reviewer_1.csv");self.fill("reviewer_2.csv",True)
+        result=review_progress(self.root,b,b.manifest_sha256)
+        self.assertEqual(result["both_reviewed_pairs"],2)
+        self.assertEqual(result["status"],"awaiting_finalize_not_certified")
+        self.assertNotIn("pilot_size_met",result)
+        self.assertNotIn("gold_sha256",result)

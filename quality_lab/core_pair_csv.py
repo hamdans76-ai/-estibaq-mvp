@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 from collections import Counter
+from quality_lab.core_pair_preflight import lexical_matches, MATCH_FIELDS, MIN_PERCENT
 from quality_lab.core_pair_holdout import (
     Principal, Exclusion, Case, Label, freeze, blind_packet, record_review, finalize
 )
@@ -64,7 +65,7 @@ def write_csv(root,name,fields,data):
         for row in data:
             w.writerow({k:safe_cell(row.get(k,"")) for k in fields})
 
-def load_batch(root):
+def load_inputs(root):
     conf=json.loads(private_read(root,"config.json").read_text(encoding="utf-8"))
     if not isinstance(conf,dict) or conf.get("independent_human_synthetic_only") is not True:
         raise ValueError("explicit synthetic-only attestation required")
@@ -82,7 +83,34 @@ def load_batch(root):
     ex=[Exclusion(**r) for r in rows(private_read(root,"exclusions.csv"),EXCLUSION_FIELDS)]
     batch=freeze(cases,ex,steward=steward,reviewers=conf["reviewer_ids"],
                  adjudicator=conf["adjudicator_id"],model_authors=conf["model_author_ids"])
+    return batch, ex
+
+def load_batch(root):
+    batch, ex = load_inputs(root)
+    if next(lexical_matches(batch,ex),None) is not None:
+        raise ValueError("possible lexical leakage; run private screen and revise sample before freezing")
     return batch
+
+def screen_files(root):
+    batch, ex = load_inputs(root)
+    matches=0
+    affected=set()
+    by_partition=Counter()
+    def findings():
+        nonlocal matches
+        for finding in lexical_matches(batch,ex):
+            matches+=1
+            affected.add(finding["case_id"])
+            if finding["other_partition"]=="candidate":
+                affected.add(finding["other_case_id"])
+            by_partition[finding["other_partition"]]+=1
+            yield finding
+    write_csv(root,"private_lexical_screen.csv",MATCH_FIELDS,findings())
+    return {"pairs":len(batch.cases),"exclusion_rows":len(ex),
+            "threshold_percent":MIN_PERCENT,"near_matches":matches,
+            "affected_candidate_pairs":len(affected),"by_partition":dict(by_partition),
+            "status":"blocked_possible_lexical_overlap" if matches else
+                     "no_lexical_hits_not_proof_of_independence"}
 
 def packet_files(root,batch):
     for i,rid in enumerate(batch.reviewer_ids,1):
@@ -95,22 +123,46 @@ def packet_files(root,batch):
 def label(row):
     return Label(row["left_issue"] or None,row["right_issue"] or None,row["relation"])
 
-def submitted_reviews(root,batch,pinned):
+def submitted_reviews(root,batch,pinned,*,partial=False):
     packet={c.case_id:(c.left,c.right) for c in batch.cases}
     all_reviews=[]
     for i,rid in enumerate(batch.reviewer_ids,1):
         reviewer=Principal(batch.tenant,rid,frozenset({"model_reviewer"}))
-        review_rows=rows(private_read(root,f"reviewer_{i}.csv"),REVIEW_FIELDS)
+        name=f"reviewer_{i}.csv"
+        path=root/name
+        if partial and not path.exists() and not path.is_symlink():
+            continue
+        review_rows=rows(private_read(root,name),REVIEW_FIELDS)
         seen=set()
         for row in review_rows:
             cid=row["case_id"]
             if cid not in packet or cid in seen or (row["left"],row["right"])!=packet[cid]:
                 raise ValueError("reviewer packet tampered, foreign or duplicate row")
             seen.add(cid)
+            if partial and not any(row[k] for k in ("left_issue","right_issue","relation")):
+                continue
             all_reviews.append(record_review(batch,pinned,cid,label(row),reviewer=reviewer))
-        if seen!=set(packet):
+        if not partial and seen!=set(packet):
             raise ValueError("complete independent review files required")
     return all_reviews
+
+def review_progress(root,batch,pinned):
+    if pinned!=batch.manifest_sha256:
+        raise ValueError("externally pinned manifest required")
+    blind_packet(batch,pinned,reviewer=Principal(batch.tenant,batch.reviewer_ids[0],frozenset({"model_reviewer"})))
+    revs=submitted_reviews(root,batch,pinned,partial=True)
+    groups=Counter(r.reviewer_id for r in revs)
+    by_case=Counter(r.case_id for r in revs)
+    both=sum(n==2 for n in by_case.values())
+    # No label breakdown or disagreement disclosure before both are complete.
+    return {"candidate_pairs":len(batch.cases),"target_pairs":200,
+            "reviewer_1_valid":groups[batch.reviewer_ids[0]],
+            "reviewer_2_valid":groups[batch.reviewer_ids[1]],
+            "both_reviewed_pairs":both,"awaiting_second_or_both":len(batch.cases)-both,
+            "candidate_pair_shortfall":max(0,200-len(batch.cases)),
+            "both_reviewed_shortfall":max(0,200-both),
+            "status":"awaiting_finalize_not_certified" if both==len(batch.cases)
+                     else "reviews_in_progress_not_certified"}
 
 def disagreement_packet(root,batch,pinned):
     revs=submitted_reviews(root,batch,pinned)
@@ -149,18 +201,23 @@ def finalize_files(root,batch,pinned):
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("action",choices=("prepare","disagreements","finalize"))
+    ap.add_argument("action",choices=("screen","prepare","progress","disagreements","finalize"))
     ap.add_argument("private_dir")
     ap.add_argument("--pinned-manifest")
     args=ap.parse_args()
     root=private_dir(args.private_dir)
+    if args.action=="screen":
+        print(json.dumps(screen_files(root),sort_keys=True))
+        return
     batch=load_batch(root)
     if args.action=="prepare":
         result=packet_files(root,batch)
     else:
         if args.pinned_manifest!=batch.manifest_sha256:
             raise ValueError("externally pinned manifest required")
-        if args.action=="disagreements":
+        if args.action=="progress":
+            result=review_progress(root,batch,args.pinned_manifest)
+        elif args.action=="disagreements":
             result=disagreement_packet(root,batch,args.pinned_manifest)
         else:
             _,result=finalize_files(root,batch,args.pinned_manifest)
