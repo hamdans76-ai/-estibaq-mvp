@@ -2,7 +2,7 @@ name: Estibaq V2 BGE retrieval evaluation
 on:
   push:
     branches: [feature/estibaq-ai-core-v2]
-    paths: ['.github/workflows/core-v2-bge-eval.yml', 'quality_lab/core_retrieval_eval.py', 'quality_lab/core_semantic.py', 'quality_lab/core_hybrid_retrieval.py', 'quality_lab/core_similarity_eval.py', 'quality_lab/core_duplicate_review.py', 'quality_lab/core_duplicate_challenge.jsonl', 'quality_lab/core_incident_review.py', 'quality_lab/core_incident_diagnostic.py', 'quality_lab/core_dialect_issue.py', 'quality_lab/core_dialect_challenge.jsonl']
+    paths: ['.github/workflows/core-v2-bge-eval.yml', 'quality_lab/core_retrieval_eval.py', 'quality_lab/core_semantic.py', 'quality_lab/core_hybrid_retrieval.py', 'quality_lab/core_similarity_eval.py', 'quality_lab/core_duplicate_review.py', 'quality_lab/core_duplicate_challenge.jsonl', 'quality_lab/core_incident_review.py', 'quality_lab/core_incident_diagnostic.py', 'quality_lab/core_dialect_issue.py', 'quality_lab/core_dialect_v3.py', 'quality_lab/core_dialect_challenge.jsonl']
 permissions:
   contents: read
 jobs:
@@ -32,7 +32,8 @@ jobs:
           from quality_lab.core_similarity_eval import Pair
           from quality_lab.core_duplicate_review import compare_review, load_forward_challenge
           from quality_lab.core_incident_diagnostic import diagnostic as incident_diagnostic
-          from quality_lab.core_dialect_issue import load_dialect_challenge, compare_dialect
+          from quality_lab.core_dialect_issue import load_dialect_challenge
+          from quality_lab.core_dialect_v3 import compare_v3
           model='BAAI/bge-m3'
           rev='694b61558aea4ae2512ed8d0e189d5cf8adc2259'
           expected_sha='993b2248881724788dcab8c644a91dfd63584b6e5604ff2037cb5541e1e38e7e'
@@ -94,6 +95,6 @@ jobs:
           print(json.dumps(dict(mode='incident_scope_diagnostic',**incident_result),ensure_ascii=False))
           prior_draft=[json.loads(line)['text'] for line in Path('quality_lab/saudi_review_draft.jsonl').read_text(encoding='utf8').splitlines()]
           dialect_pairs,dialect_labels=load_dialect_challenge('quality_lab/core_dialect_challenge.jsonl',pairs+forward,prior_draft)
-          print(json.dumps(dict(mode='saudi_dialect_forward',**compare_dialect(dialect_pairs,dialect_labels,batch_encode)),ensure_ascii=False))
+          print(json.dumps(dict(mode='saudi_dialect_regression',**compare_v3(dialect_pairs,dialect_labels,batch_encode)),ensure_ascii=False))
 
           PY
