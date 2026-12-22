@@ -2,7 +2,7 @@ name: Estibaq V2 BGE retrieval evaluation
 on:
   push:
     branches: [feature/estibaq-ai-core-v2]
-    paths: ['.github/workflows/core-v2-bge-eval.yml', 'quality_lab/core_retrieval_eval.py', 'quality_lab/core_semantic.py', 'quality_lab/core_hybrid_retrieval.py']
+    paths: ['.github/workflows/core-v2-bge-eval.yml', 'quality_lab/core_retrieval_eval.py', 'quality_lab/core_semantic.py', 'quality_lab/core_hybrid_retrieval.py', 'quality_lab/core_similarity_eval.py']
 permissions:
   contents: read
 jobs:
@@ -23,14 +23,26 @@ jobs:
       - run: pip install transformers==4.56.2 sentencepiece
       - run: |
           python - <<'PY'
-          import json, torch
+          import hashlib, json, resource, time, torch
+          from pathlib import Path
+          from huggingface_hub import snapshot_download
           from transformers import AutoModel, AutoTokenizer
-          from quality_lab.core_knowledge import Document, retrieve
+          from quality_lab.core_knowledge import Document
           from quality_lab.core_retrieval_eval import evaluate
+          from quality_lab.core_similarity_eval import Pair, evaluate_pairs
           model='BAAI/bge-m3'
-          rev='5617a9f61b028005a4858fdac845db406aefb181'
-          tok=AutoTokenizer.from_pretrained(model,revision=rev,trust_remote_code=False)
-          net=AutoModel.from_pretrained(model,revision=rev,trust_remote_code=False,weights_only=True,use_safetensors=True).eval()
+          rev='694b61558aea4ae2512ed8d0e189d5cf8adc2259'
+          expected_sha='993b2248881724788dcab8c644a91dfd63584b6e5604ff2037cb5541e1e38e7e'
+          start=time.perf_counter()
+          snapshot=snapshot_download(model,revision=rev,allow_patterns=['*.json','sentencepiece.bpe.model','model.safetensors'])
+          with (Path(snapshot)/'model.safetensors').open('rb') as f:
+              sha=hashlib.file_digest(f,'sha256').hexdigest()
+          if sha != expected_sha:
+              raise ValueError('BGE-M3 weight checksum mismatch')
+          print(json.dumps(dict(model=model,revision=rev,sha256=sha,weight_bytes=(Path(snapshot)/'model.safetensors').stat().st_size)))
+          tok=AutoTokenizer.from_pretrained(snapshot,local_files_only=True,trust_remote_code=False)
+          net=AutoModel.from_pretrained(snapshot,local_files_only=True,trust_remote_code=False,weights_only=True,use_safetensors=True).eval()
+          print(json.dumps(dict(model_setup_seconds=time.perf_counter()-start)))
           def encode(texts):
               inputs=tok(texts,padding=True,truncation=True,max_length=256,return_tensors='pt')
               with torch.inference_mode():
@@ -38,10 +50,34 @@ jobs:
           docs=[Document('a',k,v,frozenset({'analyst'})) for k,v in [('refund','استرداد المبلغ خلال سبعة أيام عمل'),('delivery','تسليم الشحنة خلال يومين'),('password','إعادة تعيين كلمة المرور عبر البريد'),('complaint','تصعيد البلاغ إلى مشرف الدعم')]]
           docs.append(Document('b','foreign','كيف أرجع فلوسي',frozenset({'analyst'})))
           cases=[('كيف أرجع فلوسي','refund'),('متى يوصل طلبي','delivery'),('نسيت الرقم السري','password'),('أبي أكلم المسؤول عن شكواي','complaint')]
-          results=evaluate(docs,cases,'a',{'analyst'},encode,k=3)
+          docs.extend([Document('a','private','PRIVATE_SCOPE_MARKER',frozenset({'admin'})),Document('a','live','LIVE_SCOPE_MARKER',frozenset({'analyst'}),False)])
+          allowed_texts={d.text for d in docs if d.synthetic is True and d.tenant=='a' and 'analyst' in d.roles}
+          def scoped_encode(texts):
+              if any(t not in allowed_texts for t in texts[1:]):
+                  raise PermissionError('attempt to encode out-of-scope evidence')
+              return encode(texts)
+          results=evaluate(docs,cases,'a',{'analyst'},scoped_encode,k=3)
           for mode,metrics in results.items():
               print(json.dumps(dict(mode=mode,**metrics),ensure_ascii=False))
           assert results['dense']['n']==len(cases)
           assert results['hybrid']['n']==len(cases)
+          # Deliberately small, balanced, hand-authored challenge; not a reviewed benchmark.
+          pairs=[
+              Pair('p1','الطلب للحين ما وصل','تأخر تسليم الشحنة عن الموعد',True),
+              Pair('p2','خصموا مني مرتين','تم تكرار خصم قيمة الشراء',True),
+              Pair('p3','كل شوي التطبيق يعلق','التطبيق يتجمد بشكل متكرر',True),
+              Pair('p4','ما رجعت فلوسي بعد الإلغاء','لم يتم رد المبلغ بعد إلغاء الطلب',True),
+              Pair('p5','دقيت عليهم ولا ردوا','خدمة العملاء لا تجيب على المكالمات',True),
+              Pair('p6','جاني المنتج مكسور','استلمت السلعة تالفة',True),
+              Pair('n1','الطلب تأخر','المبلغ مخصوم مرتين',False),
+              Pair('n2','ما وصلني الطلب','وصلني الطلب لكن ناقص',False),
+              Pair('n3','الدعم لم يرد','الدعم رد وحل المشكلة',False),
+              Pair('n4','أحتاج إلغاء الطلب','تم إلغاء طلبي دون إذن',False),
+              Pair('n5','التطبيق يعلق عند الدفع','نسيت كلمة مرور التطبيق',False),
+              Pair('n6','وصلتني سلعة مكسورة','وصلتني سلعة مختلفة',False),
+          ]
+          start=time.perf_counter()
+          print(json.dumps(dict(mode='pair_duplicate_diagnostic',**evaluate_pairs(pairs,encode)),ensure_ascii=False))
+          print(json.dumps(dict(pair_eval_seconds=time.perf_counter()-start,peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)))
 
           PY

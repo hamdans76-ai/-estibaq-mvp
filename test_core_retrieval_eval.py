@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from quality_lab.core_knowledge import Document
 from quality_lab.core_retrieval_eval import evaluate
 
@@ -53,3 +54,15 @@ class RetrievalEvaluationTests(unittest.TestCase):
                           lambda texts: [[1.0, 0.0] for _ in texts])
         for item in result.values():
             self.assertEqual(item["recall_at_k"], 0.0)
+
+    def test_reject_unauthorized_evidence_even_if_expected(self):
+        for source, evidence in (("foreign", "سرية خارج النطاق"),
+                                 ("refund", "بيانات للإدارة"),
+                                 ("live", "بيانات فعلية")):
+            with self.subTest(source=source), patch(
+                "quality_lab.core_retrieval_eval.retrieve",
+                return_value=[dict(source=source, evidence=evidence)],
+            ):
+                with self.assertRaises(PermissionError):
+                    evaluate(self.docs, [("استرداد", source)], "a", {"analyst"},
+                             lambda _: self.fail("must fail before encoding"))
