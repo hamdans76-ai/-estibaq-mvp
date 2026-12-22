@@ -1,5 +1,6 @@
 """Revalidate one synthetic case from an independently attested replacement receipt."""
 from datetime import timedelta
+from dataclasses import replace
 from pathlib import Path
 from secrets import token_bytes
 from tempfile import TemporaryDirectory
@@ -10,7 +11,7 @@ from quality_lab.core_case_store import empty_checkpoint
 from quality_lab.core_linked_case_store import LinkedCaseStore
 
 
-def run_rereview_demo(as_of):
+def run_rereview_demo(as_of, *, changed=False):
     day=as_of-timedelta(days=1)
     l,r,scope=example(day)
     reg=dict(tenant="demo",roles={"source_registrar"},actor="demo-registrar")
@@ -20,6 +21,8 @@ def run_rereview_demo(as_of):
     an=dict(tenant="demo",roles={"analyst"},actor="demo-analyst")
     independent=dict(tenant="demo",roles={"analyst","case_evidence_reviewer"},actor="demo-case-evidence-reviewer")
     digest=review_escalation(l,r,scope,day,day,tenant="demo",roles={"analyst"},categories={"delivery_delay"})["evidence_digest"]
+    alternative=[replace(x,transactions=x.transactions*6) if x.day>=day-timedelta(days=7) else x for x in l] if changed else l
+    alternative_digest=review_escalation(alternative,r,scope,day,day,tenant="demo",roles={"analyst"},categories={"delivery_delay"})["evidence_digest"]
     keys=(token_bytes(32),token_bytes(32))
     with TemporaryDirectory() as tmp:
         path=Path(tmp)/"rereview.sqlite"
@@ -32,12 +35,25 @@ def run_rereview_demo(as_of):
             s=f"source-{i}"; e=f"evidence-{i}"
             h=store.sources.apply(scope,registry_id,h,"register",s,"internal_record",f"identity-{i}",now=timestamp,**reg)
             h=store.sources.apply(scope,registry_id,h,"attest",s,f"origin-{i}",now=timestamp,**ori)
-            h=store.sources.apply(scope,registry_id,h,"submit",s,e,"weekly_manifest",digest,now=timestamp,**sub)
-            h=store.sources.apply(scope,registry_id,h,"review",e,digest,"corroborated",f"review-{i}",now=timestamp,**rev)
+            receipt_digest=digest if i==1 else alternative_digest
+            h=store.sources.apply(scope,registry_id,h,"submit",s,e,"weekly_manifest",receipt_digest,now=timestamp,**sub)
+            h=store.sources.apply(scope,registry_id,h,"review",e,receipt_digest,"corroborated",f"review-{i}",now=timestamp,**rev)
         cp=store.apply_linked(*ident,empty_checkpoint(),registry_id,h,"open",l,r,day,evidence_id="evidence-1",now=_time(day,9),**an)
         h=store.sources.apply(scope,registry_id,h,"revoke","source-1","fixture-revocation",now=_time(day,10),**ori)
         before=store.impact(scope,registry_id,h,{ident[1]:("delivery_delay",cp,None)},**an)
-        decision=store.re_review(*ident,cp,registry_id,h,1,"evidence-2",l,r,"fixture-re-review",now=_time(day,11),**independent)
+        decision=store.re_review(*ident,cp,registry_id,h,1,"evidence-2",alternative,r,"fixture-re-review",now=_time(day,11),**independent)
+        if changed:
+            cp=decision["checkpoint"]
+            pending=store.impact(scope,registry_id,h,{ident[1]:("delivery_delay",cp,None)},**an)
+            approved=store.approve_correction(*ident,cp,registry_id,h,2,alternative,r,"fixture-correction",
+                now=_time(day,12),tenant="demo",roles={"analyst","case_correction_reviewer"},actor="demo-corrector")
+            restored=LinkedCaseStore(path,*keys)
+            after=restored.impact(scope,registry_id,h,{ident[1]:("delivery_delay",approved["checkpoint"],None)},**an)
+            summary=restored.cases.summary(*ident,approved["checkpoint"],**an)
+            return dict(status=approved["status"],historical_rate=summary["baseline_rate"],
+                        corrected_rate=approved["corrected_rate"],qualifies=approved["corrected_qualifies"],
+                        pending=pending["corrections_pending"],approved=after["correction_approved_cases"],
+                        blocked=after["requires_re_review"],events=approved["checkpoint"][0],synthetic=True)
         restored=LinkedCaseStore(path,*keys)
         after=restored.impact(scope,registry_id,h,{ident[1]:("delivery_delay",decision["checkpoint"],None)},**an)
         summary=restored.cases.summary(*ident,decision["checkpoint"],**an)

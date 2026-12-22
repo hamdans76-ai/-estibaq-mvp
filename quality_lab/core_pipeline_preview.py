@@ -217,6 +217,10 @@ def render(st):
         st.write(f"الحالات المحتاجة لإعادة المراجعة: {rereview['before']} ← {rereview['after']}")
         if rereview['state']=='detected':
             st.caption('حالة التصاعد التاريخية لم تتغير.')
+        corrected=run_rereview_demo(now.date(),changed=True)
+        st.write(f"تقييم مصحح مستقل: {corrected['historical_rate']:.2f} ← {corrected['corrected_rate']:.2f} لكل 1000 معاملة")
+        if corrected['approved']==1 and corrected['blocked']==1 and not corrected['qualifies']:
+            st.write('التقييم المصحح لا يستوفي شروط التصاعد، والحالة السابقة لا تُغلق تلقائياً')
         st.caption('تحقق اصطناعي؛ لا إثبات لصحة مصدر خارجي أو مراجعة بشرية فعلية.')
         st.caption('قاعدة مؤقتة للمحاكاة فقط؛ لا تخزين لبيانات المستخدمين.')
     st.caption('بيانات اصطناعية، لا إجراء أو مراجعة بشرية فعلية، ولا استنتاج سببي.')

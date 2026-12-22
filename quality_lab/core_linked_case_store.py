@@ -202,6 +202,88 @@ class LinkedCaseStore:
                     recalculated_rate=data["recalculated_rate"],recalculated_qualifies=qualifies,
                     historical_state=events[-1]["state"],auto_action=False)
 
+    def approve_correction(self,scope,case_id,category,case_head,registry_id,registry_head,
+                           revision_seq,ledger,rows,approval_ref,*,tenant,roles,actor,now,categories=None):
+        """Approve a corrected historical assessment, not a case transition.
+
+        Recompute the same period from supplied rows, require exact signed revision
+        and current reviewed receipt, and record a second independent decision.
+        Old evidence stays invalid: no automatic reopen/closure or new case.
+        """
+        case=self.cases._timeline(scope,case_id,category,categories,tenant,roles,actor,"case_correction_reviewer")
+        registry=self.sources._registry(scope,registry_id,tenant,roles,actor,"analyst")
+        case_head=_checkpoint(case_head); registry_head=_checkpoint(registry_head)
+        if type(revision_seq) is not int or not 1<=revision_seq<=case_head[0] or not _token(approval_ref):
+            raise ValueError("invalid correction references")
+        if not isinstance(now,datetime) or now.utcoffset() is None:
+            raise ValueError("aware correction time required")
+        now=now.astimezone(timezone.utc)
+        if case_head[0]>=MAX_EVENTS:
+            raise ValueError("case event limit")
+        auth=dict(tenant=tenant,roles=roles,actor=actor)
+        with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute("BEGIN IMMEDIATE")
+            self.cases._load(db,case,case_head)
+            self.sources._load(db,registry,registry_head)
+            events=case._events(case_head)
+            source_events=registry._events(registry_head)
+            if source_events and datetime.fromisoformat(source_events[-1]["at"])>now:
+                raise ValueError("correction predates registry evidence")
+            revision=events[revision_seq-1]
+            if revision["event"]!="evidence_revision_required":
+                raise ValueError("changed evidence revision required")
+            target_seq=revision["target_seq"]
+            if any(e.get("target_seq")==target_seq and e["event"] in
+                   ("evidence_revalidated","evidence_revision_required","evidence_correction_approved")
+                   for e in events[revision_seq:]):
+                raise ValueError("revision already approved or superseded")
+            target=dict(_links(events)).get(target_seq)
+            if not target or target.get("provenance")!=revision["prior_provenance"]:
+                raise ValueError("original evidence linkage changed")
+            if self._link_issue(registry,registry_head,target,auth) not in ("revoked_source","withdrawn_evidence"):
+                raise ValueError("original evidence not revoked or withdrawn")
+            correction=dict(provenance=revision["replacement"],evidence_digest=revision["recalculated_digest"])
+            if self._link_issue(registry,registry_head,correction,auth):
+                raise ValueError("correction evidence no longer valid")
+            excluded={e["actor"] for e in events if e["event"] not in
+                      ("evidence_correction_approved","evidence_revalidated","evidence_revision_required")}
+            excluded.add(revision["actor"])
+            for link in (revision["prior_provenance"],revision["replacement"]):
+                submitted,reviewed,_=registry._evidence(source_events,link["evidence_id"])
+                source,origin,_=registry._source(source_events,submitted["source_id"])
+                excluded.update(e["actor"] for e in (submitted,reviewed,source,origin) if e)
+            if actor in excluded:
+                raise PermissionError("independent correction reviewer required")
+            end=date.fromisoformat(target["screening_end"] if target["event"]=="detected" else target["followup_end"])
+            result=review_escalation(ledger,rows,scope,end,now.date(),tenant=tenant,roles=roles,categories=case.categories)
+            if result["status"]!="review_only" or result["evidence_digest"]!=revision["recalculated_digest"]:
+                raise ValueError("correction recomputation mismatch")
+            chosen=next(x for x in result["category_results"] if x["category"]==category)
+            c,n=chosen["current_records"],result["current_transactions"]
+            if target["event"]=="detected":
+                qualifies=category in result["review_candidates"]
+            else:
+                base=events[0]
+                qualifies=(c*base["baseline_transactions"]<base["baseline_records"]*n
+                           and c*target["previous_transactions"]<target["previous_records"]*n)
+            if (c,n,qualifies)!=(revision["recalculated_records"],revision["recalculated_transactions"],
+                                 revision["recalculated_qualifies"]):
+                raise ValueError("correction calculation mismatch")
+            data=dict(target_seq=target_seq,revision_seq=revision_seq,approval_ref=approval_ref,
+                      correction_provenance=dict(revision["replacement"],registry_head=list(registry_head)),
+                      corrected_digest=result["evidence_digest"],corrected_records=c,
+                      corrected_transactions=n,corrected_rate=round(1000*c/n,2),
+                      corrected_qualifies=qualifies,assessment_period_end=end.isoformat(),
+                      historical_case_blocked=True,requires_new_case_review=True)
+            if "cycle" in events[-1]:
+                data["cycle"]=events[-1]["cycle"]
+            head=case._append(events,now,actor,"evidence_correction_approved",events[-1]["state"],**data)
+            case._events(head)
+            self.cases._insert(db,case,case._chain.entries[-1])
+        return dict(status="correction_approved",checkpoint=head,corrected_rate=data["corrected_rate"],
+                    corrected_qualifies=qualifies,historical_case_blocked=True,
+                    requires_new_case_review=True,historical_state=events[-1]["state"],auto_action=False)
+
     def impact(self,scope,registry_id,registry_head,inventory,*,tenant,roles,actor):
         """Read-only queue from caller's trusted scoped inventory, not DB discovery.
 
@@ -224,12 +306,37 @@ class LinkedCaseStore:
                 links=_links(events)
                 issues=[dict(seq=seq,cycle=e.get("cycle",0),reason=issue)
                         for seq,e in links if (issue:=self._link_issue(registry,registry_head,e,auth))]
+                # A correction is a separate, time-sensitive assessment. It
+                # never removes the historical block or replaces past metrics.
+                revisions={}
+                for i,e in enumerate(events,1):
+                    if e["event"]=="evidence_revision_required":
+                        revisions[e["target_seq"]]=(i,e,None)
+                    elif e["event"]=="evidence_revalidated":
+                        revisions.pop(e["target_seq"],None)
+                    elif e["event"]=="evidence_correction_approved":
+                        seq=e["target_seq"]
+                        if seq not in revisions or revisions[seq][0]!=e["revision_seq"]:
+                            raise ValueError("correction history mismatch")
+                        j,revision,_=revisions[seq]
+                        revisions[seq]=(j,revision,e)
+                corrections=[]
+                for seq,(j,revision,approved) in sorted(revisions.items()):
+                    effective=dict(provenance=(approved["correction_provenance"] if approved else revision["replacement"]),
+                                   evidence_digest=revision["recalculated_digest"])
+                    issue=self._link_issue(registry,registry_head,effective,auth)
+                    corrections.append(dict(target_seq=seq,revision_seq=j,corrected_rate=revision["recalculated_rate"],
+                        corrected_qualifies=revision["recalculated_qualifies"],
+                        status="correction_evidence_invalid" if issue else "correction_approved" if approved else "awaiting_correction_approval",
+                        issue=issue,historical_case_blocked=True,requires_new_case_review=True))
                 state=events[-1]["state"] if events else "not_opened"
                 result.append(dict(case_id=case_id,state=state,evidence_events=len(links),linked_events=sum(bool(e.get("provenance")) for _,e in links),
                                    status="requires_re_review" if issues else "current" if links else "not_opened",
                                    issues=issues,re_review_decisions=[dict(seq=e["target_seq"],decision=e["event"],
                                        recalculated_rate=e["recalculated_rate"],requires_new_assessment=e["requires_new_assessment"])
                                        for e in events if e["event"] in ("evidence_revalidated","evidence_revision_required")],
-                                   auto_reopened=False,auto_action=False))
+                                   corrected_assessments=corrections,auto_reopened=False,auto_action=False))
         return dict(synthetic=True,inspected=len(result),requires_re_review=sum(x["status"]=="requires_re_review" for x in result),
+                    correction_approved_cases=sum(any(c["status"]=="correction_approved" for c in x["corrected_assessments"]) for x in result),
+                    corrections_pending=sum(c["status"]!="correction_approved" for x in result for c in x["corrected_assessments"]),
                     cases=result,inventory_complete=False,auto_action=False)

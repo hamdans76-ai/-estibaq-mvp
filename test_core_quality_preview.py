@@ -114,3 +114,12 @@ class QualityPreviewTests(unittest.TestCase):
         self.assertEqual(len(app.exception),0)
         for label in ('استبدال الدليل: إعادة تحقق مطابقة للقياس الأصلي','الحالات المحتاجة لإعادة المراجعة: 1 ← 0'):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
+
+    def test_correction_preview(self):
+        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        self.assertEqual(len(app.exception),0)
+        self.assertFalse(any('تقييم مصحح مستقل:' in m.value for m in app.markdown))
+        app.checkbox[0].check().run()
+        self.assertEqual(len(app.exception),0)
+        for label in ('تقييم مصحح مستقل: 11.43 ← 1.90 لكل 1000 معاملة','التقييم المصحح لا يستوفي شروط التصاعد، والحالة السابقة لا تُغلق تلقائياً'):
+            self.assertTrue(any(label in m.value for m in app.markdown),label)

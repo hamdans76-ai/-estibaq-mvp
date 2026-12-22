@@ -237,3 +237,141 @@ class ReReviewTests(unittest.TestCase):
         self.raw("UPDATE case_events_v1 SET entry=? WHERE seq=2",(json.dumps(e),))
         with self.assertRaisesRegex(ValueError,"checkpoint"):
             self.impact()
+
+
+    def changed_revision(self):
+        self.revoke()
+        l=[replace(x,transactions=x.transactions*6) if x.day>=D-timedelta(days=7) else x for x in self.l]
+        self.attest("source-3","evidence-3",self.review_digest(l,self.r,D),_time(D,10))
+        self.replace(receipt="evidence-3",l=l)
+        return l
+
+    def approve(self,l,seq=2,now=None,auth=None,head=None,case_head=None,r=None):
+        if auth is None:
+            auth=dict(tenant="demo",roles={"analyst","case_correction_reviewer"},actor="corrector")
+        out=self.store.approve_correction(*self.ident,case_head or self.cp,self.regid,head or self.h,
+            seq,l,self.r if r is None else r,"approval",now=now or _time(D,12),**auth)
+        self.cp=out["checkpoint"]
+        return out
+
+    def test_correction_approved_preserves_history(self):
+        l=self.changed_revision()
+        before=self.raw("SELECT entry FROM case_events_v1 ORDER BY seq")
+        self.assertEqual(self.impact()["corrected_assessments"][0]["status"],"awaiting_correction_approval")
+        out=self.approve(l)
+        self.assertEqual((out["status"],out["corrected_rate"],out["corrected_qualifies"]),("correction_approved",1.90,False))
+        self.assertEqual(self.raw("SELECT entry FROM case_events_v1 WHERE seq<=2 ORDER BY seq"),before)
+        self.store=LinkedCaseStore(self.path,*self.keys)
+        self.assertEqual(self.summary()["baseline_rate"],11.43)
+        self.assertEqual(self.summary()["state"],"detected")
+        imp=self.impact()
+        self.assertEqual(imp["status"],"requires_re_review")
+        self.assertEqual(imp["corrected_assessments"][0]["status"],"correction_approved")
+        self.assertTrue(out["historical_case_blocked"])
+        self.assertFalse(out["auto_action"])
+
+    def test_correction_not_auto_closure(self):
+        l=self.changed_revision(); self.approve(l)
+        with self.assertRaisesRegex(ValueError,"prior evidence"):
+            self.store.apply_linked(*self.ident,self.cp,self.regid,self.h,"close","closure",now=_time(D,13),**CLOSE)
+        self.assertEqual(self.cp[0],3)
+
+    def test_correction_rejects_recomputed_mismatch(self):
+        self.changed_revision()
+        with self.assertRaisesRegex(ValueError,"recomputation mismatch"):
+            self.approve(self.l)
+        self.assertEqual(self.cp[0],2)
+
+    def test_correction_roles_and_tenant(self):
+        l=self.changed_revision()
+        for auth in (RR,dict(AN,roles={"case_correction_reviewer"}),dict(AN,tenant="other",roles={"analyst","case_correction_reviewer"})):
+            with self.assertRaises(PermissionError):
+                self.approve(l,auth=auth)
+
+    def test_correction_reviewer_must_be_independent(self):
+        l=self.changed_revision()
+        for actor in ("rereviewer","analyst","registrar","origin","submitter","reviewer"):
+            with self.assertRaises(PermissionError):
+                self.approve(l,auth=dict(tenant="demo",roles={"analyst","case_correction_reviewer"},actor=actor))
+
+    def test_correction_no_duplicate_approval(self):
+        l=self.changed_revision(); self.approve(l)
+        with self.assertRaisesRegex(ValueError,"already approved or superseded"):
+            self.approve(l)
+        self.assertEqual(self.cp[0],3)
+
+    def test_correction_rejects_non_revision(self):
+        self.revoke(); self.replace()
+        with self.assertRaisesRegex(ValueError,"changed evidence revision"):
+            self.approve(self.l)
+
+    def test_correction_superseded_revision_rejected(self):
+        l=self.changed_revision()
+        self.replace(receipt="evidence-2",now=_time(D,12))
+        with self.assertRaisesRegex(ValueError,"superseded"):
+            self.approve(l,now=_time(D,13))
+        self.assertEqual(self.impact()["corrected_assessments"],[])
+
+    def test_correction_revoked_before_approval(self):
+        l=self.changed_revision(); self.revoke("source-3",_time(D,12))
+        with self.assertRaisesRegex(ValueError,"no longer valid"):
+            self.approve(l,now=_time(D,13))
+        self.assertEqual(self.impact()["corrected_assessments"][0]["status"],"correction_evidence_invalid")
+
+    def test_correction_revoked_after_approval(self):
+        l=self.changed_revision(); self.approve(l)
+        self.revoke("source-3",_time(D,13))
+        self.assertEqual(self.impact()["corrected_assessments"][0]["status"],"correction_evidence_invalid")
+        self.assertEqual(self.impact()["status"],"requires_re_review")
+
+    def test_correction_stale_registry(self):
+        l=self.changed_revision(); old=self.h
+        self.attest("source-4","evidence-4",self.digest,_time(D,12))
+        with self.assertRaisesRegex(ValueError,"checkpoint"):
+            self.approve(l,head=old)
+
+    def test_correction_stale_case(self):
+        l=self.changed_revision(); old=self.cp
+        self.approve(l)
+        with self.assertRaisesRegex(ValueError,"checkpoint"):
+            self.approve(l,case_head=old)
+
+    def test_correction_backdated(self):
+        l=self.changed_revision()
+        with self.assertRaisesRegex(ValueError,"non-monotonic"):
+            self.approve(l,now=_time(D,10))
+
+    def test_correction_tampered_approval(self):
+        l=self.changed_revision(); self.approve(l)
+        e=json.loads(self.raw("SELECT entry FROM case_events_v1 WHERE seq=3")[0][0])
+        e["event"]["corrected_rate"]=99
+        self.raw("UPDATE case_events_v1 SET entry=? WHERE seq=3",(json.dumps(e),))
+        with self.assertRaisesRegex(ValueError,"checkpoint"):
+            self.impact()
+
+    def test_correction_after_historical_closure(self):
+        self.measure()
+        self.cp=self.store.apply_linked(*self.ident,self.cp,self.regid,self.h,"close","decision",now=_time(self.end,11),**CLOSE)
+        self.revoke("followup-1",_time(self.end,12))
+        l=list(self.ml); l[-1]=replace(l[-1],coverage_ref="corrected")
+        self.attest("followup-3","measurement-3",self.review_digest(l,self.mr,self.end),_time(self.end,12))
+        self.replace(receipt="measurement-3",seq=5,l=l,r=self.mr,now=_time(self.end,13))
+        out=self.approve(l,seq=7,r=self.mr,now=_time(self.end,14))
+        self.assertEqual(out["historical_state"],"reviewed_closed")
+        self.assertEqual(out["corrected_rate"],2.86)
+        self.assertTrue(out["historical_case_blocked"])
+        self.assertEqual(self.impact()["status"],"requires_re_review")
+
+    def test_correction_reapproval_after_new_rereview(self):
+        l=self.changed_revision(); self.approve(l)
+        self.revoke("source-3",_time(D,13))
+        self.attest("source-4","evidence-4",self.review_digest(l,self.r,D),_time(D,13))
+        self.replace(receipt="evidence-4",l=l,now=_time(D,14))
+        self.assertEqual(self.impact()["corrected_assessments"][0]["status"],"awaiting_correction_approval")
+        self.approve(l,seq=4,now=_time(D,15))
+        self.assertEqual(self.impact()["corrected_assessments"][0]["status"],"correction_approved")
+
+    def test_correction_demo(self):
+        x=run_rereview_demo(D+timedelta(days=1),changed=True)
+        self.assertEqual((x["historical_rate"],x["corrected_rate"],x["qualifies"],x["pending"],x["approved"],x["blocked"],x["events"]),
+                         (11.43,1.90,False,1,1,1,3))
