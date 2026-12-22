@@ -1,0 +1,28 @@
+name: Estibaq V2 academic ArBanking77 experiment
+on:
+  push:
+    branches: [feature/estibaq-ai-core-v2]
+    paths: ['.github/workflows/core-v2-arbanking.yml', 'quality_lab/core_arbanking_eval.py']
+permissions:
+  contents: read
+jobs:
+  academic-intent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install scikit-learn==1.9.1
+      - name: Fetch original author corpus at fixed revision and train only on author train split
+        run: |
+          base=https://raw.githubusercontent.com/SinaLab/ArBanking77/2e3a5639e254bc28828ed0af6d3059d64d3b97fc/data
+          curl --fail --location --silent --show-error --max-time 60 --max-filesize 6000000 "$base/Banking77_Arabized_MSA_PAL_train.csv" -o /tmp/estibaq-bank-train.csv
+          curl --fail --location --silent --show-error --max-time 60 --max-filesize 6000000 "$base/Banking77_Arabized_Saudi_test.csv" -o /tmp/estibaq-bank-test.csv
+          python -m quality_lab.core_arbanking_eval /tmp/estibaq-bank-train.csv /tmp/estibaq-bank-test.csv
+      - name: Cleanup publisher data
+        if: always()
+        run: rm -f /tmp/estibaq-bank-train.csv /tmp/estibaq-bank-test.csv
