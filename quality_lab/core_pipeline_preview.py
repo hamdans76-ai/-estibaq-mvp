@@ -5,6 +5,7 @@ from quality_lab.core_coverage_demo import scenario, volume_scenario
 from quality_lab.core_exposure_compare import compare_exposure
 from quality_lab.core_alert_demo import run_example
 from quality_lab.core_case_demo import example_timeline, example_repeated_timeline
+from quality_lab.core_case_store_demo import run_persistence_demo
 from quality_lab.core_pipeline import run
 from quality_lab.core_knowledge import Document
 
@@ -175,6 +176,13 @@ def render(st):
         incomplete=example_repeated_timeline(now.date(),missing=True)
         if incomplete['state']=='implemented':
             st.write('نقص أدلة الإجراء الثاني: لا قياس جديد ولا إغلاق')
+        st.markdown('#### استعادة سجل الحالة')
+        restored=run_persistence_demo(now.date())
+        if restored['restored']:
+            st.write('استعادة الحالة من SQLite: تطابق السجل')
+        if restored['final']=='reviewed_closed':
+            st.write(f"بعد الاستعادة: {restored['completed_cycles']} إجراء مقاس، {restored['events']} حدثًا محفوظًا")
+        st.caption('قاعدة مؤقتة للمحاكاة فقط؛ لا تخزين لبيانات المستخدمين.')
     st.caption('بيانات اصطناعية، لا إجراء أو مراجعة بشرية فعلية، ولا استنتاج سببي.')
     st.caption('التعلم: بانتظار بيانات مراجعة مستقلة')
     st.subheader('أداء النماذج في الاختبارات',anchor='section-9')

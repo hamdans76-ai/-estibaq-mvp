@@ -67,6 +67,9 @@ jobs:
                                   "الإجراءات المقاسة: 2","تحسن جزئي فوق خط الأساس: تبقى الحالة مفتوحة",
                                   "الإغلاق بعد الإجراء الثاني بمحاكاة مراجعة بشرية","نقص أدلة الإجراء الثاني: لا قياس جديد ولا إغلاق"]:
                       expect(page.get_by_text(message,exact=True)).to_be_visible()
+                  expect(page.get_by_text("استعادة الحالة من SQLite: تطابق السجل",exact=True)).to_be_visible()
+                  expect(page.get_by_text("بعد الاستعادة: 2 إجراء مقاس، 9 حدثًا محفوظًا",exact=True)).to_be_visible()
+                  print(f'case store roundtrip passed {width}x{height}')
                   print(f'repeated case lifecycle passed {width}x{height}')
                   print(f'case lifecycle passed {width}x{height}')
                   print(f'evidence review screening passed {width}x{height}')

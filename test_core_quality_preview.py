@@ -64,3 +64,12 @@ class QualityPreviewTests(unittest.TestCase):
                       'الإجراءات المقاسة: 2','تحسن جزئي فوق خط الأساس: تبقى الحالة مفتوحة',
                       'الإغلاق بعد الإجراء الثاني بمحاكاة مراجعة بشرية','نقص أدلة الإجراء الثاني: لا قياس جديد ولا إغلاق'):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
+
+    def test_case_store_preview(self):
+        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        self.assertEqual(len(app.exception),0)
+        self.assertFalse(any('استعادة الحالة من SQLite: تطابق السجل' in m.value for m in app.markdown))
+        app.checkbox[0].check().run()
+        self.assertEqual(len(app.exception),0)
+        for label in ('استعادة الحالة من SQLite: تطابق السجل','بعد الاستعادة: 2 إجراء مقاس، 9 حدثًا محفوظًا'):
+            self.assertTrue(any(label in m.value for m in app.markdown),label)
