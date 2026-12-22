@@ -145,9 +145,11 @@ def run(train_path,test_path):
         digest=hashlib.file_digest(f,"sha256").hexdigest()
     if digest!=MODEL_SHA:
         raise ValueError("weight digest mismatch")
-    model=AutoModel.from_pretrained(snap,local_files_only=True,trust_remote_code=False,
+    model=AutoModel.from_pretrained(snap,revision="694b61558aea4ae2512ed8d0e189d5cf8adc2259",
+                                    local_files_only=True,trust_remote_code=False,
                                     weights_only=True,use_safetensors=True).eval()
-    tok=AutoTokenizer.from_pretrained(snap,local_files_only=True,trust_remote_code=False)
+    tok=AutoTokenizer.from_pretrained(snap,revision="694b61558aea4ae2512ed8d0e189d5cf8adc2259",
+                                      local_files_only=True,trust_remote_code=False)
     setup_seconds=time.perf_counter()-start
     def encode(texts):
         out=[]
