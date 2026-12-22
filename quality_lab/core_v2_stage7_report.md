@@ -80,3 +80,27 @@ Verified actual evidence:
 - [Browser 51066562836](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51066562836/job/157676079816): Chromium desktop 1280x800 and mobile 390x844 both passed new lifecycle assertions, prior screen/comparison/coverage checks and no horizontal overflow.
 - [Security 51066562800](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51066562800/job/157676081712): Bandit no findings low/medium/high; dependency audit failed Pillow 13.0.0 CVE-2026-137940, no suppression. [Latest stable release](https://github.com/python-pillow/Pillow/releases/tag/13.0.0) checked 2026-12-22. Main unchanged f04baefec3853bc1c00f9bada1516f1b23bdaca0.
 - Independent human-reviewed pair dataset remains 0/200; no new BGE accuracy claim, Stage 6/7 approval, production change or paid activation.
+
+
+## Repeated corrective cycles — verified 19e283f233d05f4cea167cf58a4fa134a01ab585
+Extended CaseTimeline rather than adding a parallel lifecycle. Only an authenticated caller-supplied analyst role may explicitly reassign after a verified needs_followup; distinct action reference and revision reason reference required, and each implementation reference is unique within the case. A separate next seven-day completed UTC post-implementation window is required; the previous cycle's observed measurement is retained. Reuse original evidence-linked scope, daily reconciliation, transaction minimum, caller-held HMAC checkpoint and chronological event log. Compare exact cross-products to the most recent measured period and original detection week; closure eligibility requires both rates to decrease, not merely a partial recovery above or equal to original baseline. A separate explicit reviewer still must close. Earlier implementers may not verify later cycles, earlier verifiers may not become implementers, and no past implementer/verifier may close. Missing follow-up evidence retains implemented state, can be retried within the same cycle and does not count as a completed new measurement. Explicit latest_measurement_cycle indicates whether a summary's last verified rate is from an earlier cycle; per-cycle aggregates retain completed counts, exposure and step/original delta. No actor or raw complaint content in public summary. No automatic action, notification, learning or production change.
+
+Five cycles is an arbitrary laboratory bound; if exhausted without qualifying decrease, the case remains needs_followup with retry_available=false and requires separate review. Does not yet support additional action after a qualifying measurement pending closure, or durable authenticated evidence storage/verification. Fixture preserves overlapping days from preceding evidence; caller remains responsible for real evidence provenance, identity and trusted checkpoint. Comparisons are descriptive, not causal or a field performance estimate.
+
+| Fabricated case | Baseline | First follow-up | Second follow-up | Result |
+|---|---|---|---|---|
+| Recovery | 8/700 = 11.43 | 10/700 = 14.29 | 3/700 = 4.29 | reviewed_closed via simulated separate review |
+| Partial recovery | 8/700 = 11.43 | 10/700 = 14.29 | 9/700 = 12.86 | needs_followup |
+| Equal to baseline | 8/700 = 11.43 | 10/700 = 14.29 | 8/700 = 11.43 | needs_followup |
+| Further increase | 8/700 = 11.43 | 10/700 = 14.29 | 11/700 = 15.71 | needs_followup |
+| Exposure change | 8/700 = 11.43 | 10/700 = 14.29 | 14/1400 = 10.00 | reviewed_closed via simulated separate review |
+| Incomplete second measurement | 8/700 = 11.43 | 10/700 = 14.29 | unavailable | implemented; only cycle 1 verified |
+
+Rates per 1000 transactions. First recovery scenario: -7.14 per 1000 vs baseline (-62.5%) and -10.00 per 1000 vs first follow-up (-70%). Neither real human review nor actual operational improvement asserted.
+
+Actual verification:
+- Local 46/46 tests (22 new repeated-cycle tests and 24 previous lifecycle tests) passed in 0.054 s.
+- [Regression 51067915851](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51067915851/job/157680702374): 401 executions, 396 distinct identifiers, all passed, 4.747 s. 23 additional executions (22 new unit tests + one UI integration).
+- [Browser 51067915868](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51067915868/job/157680702736): actual repeated-case and prior UI assertions passed on Chromium desktop 1280x800 and mobile 390x844.
+- [Security 51067915856](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51067915856/job/157680702478): Bandit zero low/medium/high findings; dependency audit failed Pillow 13.0.0 CVE-2026-137940 without suppression. Latest stable checked 2026-12-22 remains [13.0.0](https://github.com/python-pillow/Pillow/releases/tag/13.0.0).
+- Main checked unchanged f04baefec3853bc1c00f9bada1516f1b23bdaca0. Independent human-reviewed 200-pair corpus remains 0/200 documented; no new BGE-M3 or thesis-training claim; Stage 6 and Stage G are not approved for production. No paid activation.
