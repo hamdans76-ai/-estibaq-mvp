@@ -39,6 +39,10 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r quality_lab/requirements-core-v2-lock.txt
+      - name: Install native build prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential libjpeg-dev zlib1g-dev libtiff-dev libfreetype6-dev libwebp-dev
       - name: Build official upstream correction at verified pinned commit
         run: |
           pip install --no-deps --force-reinstall 'pillow @ git+https://github.com/python-pillow/Pillow.git@f1d7ae17507a9131ee5f7599dd045a6ef4d40e08'
