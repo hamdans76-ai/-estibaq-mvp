@@ -9,15 +9,18 @@ from quality_lab.core_risk import assess
 from quality_lab.core_agents import propose
 from quality_lab.service_quality import measure
 from quality_lab.core_learning import evaluate_candidate
+from quality_lab.core_incident_review import review_incidents
 
-def run(rows, documents, tenant, roles, now, query='', snapshot=None, *, encoder=None):
+def run(rows, documents, tenant, roles, now, query='', snapshot=None, *, encoder=None, incident_review=False, incident_evidence_lookup=None):
     if not isinstance(roles,(set,frozenset)) or 'analyst' not in roles:
         raise PermissionError('analyst required')
     if snapshot is not None and snapshot.scope.tenant != tenant:
         raise PermissionError('snapshot scope mismatch')
+    if type(incident_review) is not bool or (incident_evidence_lookup is not None and not incident_review):
+        raise ValueError('explicit incident review opt-in required')
     intake = deduplicate(rows,tenant)
     selected = intake['rows']
-    return {'synthetic':True, 'intake':{k:v for k,v in intake.items() if k!='rows'},
+    result = {'synthetic':True, 'intake':{k:v for k,v in intake.items() if k!='rows'},
             'nlp':[analyze(r.get('text')) for r in selected],
             'complaint_review':[{'sentiment':analyze(r.get('text')), 'cause':classify(r.get('text')), 'severity':assess_text(r.get('text'))} for r in selected],
             'knowledge':retrieve(documents,query,tenant,roles) if encoder is None else search(documents,query,tenant,roles,encoder),
@@ -26,6 +29,10 @@ def run(rows, documents, tenant, roles, now, query='', snapshot=None, *, encoder
             'quality':measure(snapshot) if snapshot is not None else None,
             'agents':propose(selected,tenant,roles,now),
             'learning':'awaiting_reviewed_holdout'}
+    if incident_review:
+        result['incident_review'] = review_incidents(selected, tenant, roles, encoder=encoder,
+                                                     evidence_lookup=incident_evidence_lookup)
+    return result
 
 def candidate_gate(baseline,candidate,**evidence):
     return evaluate_candidate(baseline,candidate,**evidence)
