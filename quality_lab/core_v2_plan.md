@@ -37,3 +37,7 @@ Use two completed UTC weeks in one authorized synthetic tenant/service/channel, 
 
 ## Stage G continuation: review-case lifecycle
 Open a synthetic scoped case only from the evidence-linked review result, record acknowledgement/assignment/implementation, verify a completed seven-day post-action period, and permit separate explicit closure only after an observed decrease. Retain blocked and non-decreasing cases; do not infer causality or perform external actions. Reuse the in-memory HMAC chain with caller-held trusted checkpoint; caller authentication and durable evidence storage are not provided. See Stage 7 report for verified results.
+
+
+## Stage G continuation: repeated corrective cycles
+Permit a distinct revision/action reference only after verified needs_followup. Reuse scoped HMAC checkpoint and daily reconciliation. Compare each non-overlapping completed post-implementation week against the previous measured week AND original detection baseline; keep a partial recovery above baseline open. Separate implementers, verifiers and closure reviewers across all cycles. Bound the laboratory case at five cycles; no automatic external action, closure, or operational policy claim. Preserve per-cycle aggregate evidence and an explicit latest measurement cycle.

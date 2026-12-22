@@ -53,3 +53,14 @@ class QualityPreviewTests(unittest.TestCase):
                       'زمن المتابعة حتى الإغلاق: 218.0 ساعة','حالة المتابعة: إغلاق بمحاكاة مراجعة بشرية',
                       'ارتفاع المعدل: الحالة تحتاج إلى متابعة','نقص تغطية المتابعة: الإغلاق محظور'):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
+
+    def test_repeated_case_preview(self):
+        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        self.assertEqual(len(app.exception),0)
+        self.assertFalse(any('الإجراءات المقاسة: 2' in m.value for m in app.markdown))
+        app.checkbox[0].check().run()
+        self.assertEqual(len(app.exception),0)
+        for label in ('خط الأساس ← الإجراء الأول ← الإجراء الثاني: 11.43 ← 14.29 ← 4.29 لكل 1000 معاملة',
+                      'الإجراءات المقاسة: 2','تحسن جزئي فوق خط الأساس: تبقى الحالة مفتوحة',
+                      'الإغلاق بعد الإجراء الثاني بمحاكاة مراجعة بشرية','نقص أدلة الإجراء الثاني: لا قياس جديد ولا إغلاق'):
+            self.assertTrue(any(label in m.value for m in app.markdown),label)

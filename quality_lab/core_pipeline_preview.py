@@ -4,7 +4,7 @@ from quality_lab.service_quality import WEIGHTS, Improvement, implement, verify,
 from quality_lab.core_coverage_demo import scenario, volume_scenario
 from quality_lab.core_exposure_compare import compare_exposure
 from quality_lab.core_alert_demo import run_example
-from quality_lab.core_case_demo import example_timeline
+from quality_lab.core_case_demo import example_timeline, example_repeated_timeline
 from quality_lab.core_pipeline import run
 from quality_lab.core_knowledge import Document
 
@@ -162,6 +162,19 @@ def render(st):
             st.write('ارتفاع المعدل: الحالة تحتاج إلى متابعة')
         if missing['state']=='implemented':
             st.write('نقص تغطية المتابعة: الإغلاق محظور')
+        st.markdown('#### الإجراءات التصحيحية المتعاقبة')
+        repeated=example_repeated_timeline(now.date())
+        first,second=repeated['cycles']
+        st.write(f"خط الأساس ← الإجراء الأول ← الإجراء الثاني: {repeated['baseline_rate']} ← {first['followup_rate']} ← {second['followup_rate']} لكل 1000 معاملة")
+        st.write(f"الإجراءات المقاسة: {repeated['completed_cycles']}")
+        partial=example_repeated_timeline(now.date(),second_count=9)
+        if partial['state']=='needs_followup':
+            st.write('تحسن جزئي فوق خط الأساس: تبقى الحالة مفتوحة')
+        if repeated['state']=='reviewed_closed':
+            st.write('الإغلاق بعد الإجراء الثاني بمحاكاة مراجعة بشرية')
+        incomplete=example_repeated_timeline(now.date(),missing=True)
+        if incomplete['state']=='implemented':
+            st.write('نقص أدلة الإجراء الثاني: لا قياس جديد ولا إغلاق')
     st.caption('بيانات اصطناعية، لا إجراء أو مراجعة بشرية فعلية، ولا استنتاج سببي.')
     st.caption('التعلم: بانتظار بيانات مراجعة مستقلة')
     st.subheader('أداء النماذج في الاختبارات',anchor='section-9')

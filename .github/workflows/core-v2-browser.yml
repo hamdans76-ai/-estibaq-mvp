@@ -63,6 +63,11 @@ jobs:
                                   "زمن المتابعة حتى الإغلاق: 218.0 ساعة","حالة المتابعة: إغلاق بمحاكاة مراجعة بشرية",
                                   "ارتفاع المعدل: الحالة تحتاج إلى متابعة","نقص تغطية المتابعة: الإغلاق محظور"]:
                       expect(page.get_by_text(message,exact=True)).to_be_visible()
+                  for message in ["خط الأساس ← الإجراء الأول ← الإجراء الثاني: 11.43 ← 14.29 ← 4.29 لكل 1000 معاملة",
+                                  "الإجراءات المقاسة: 2","تحسن جزئي فوق خط الأساس: تبقى الحالة مفتوحة",
+                                  "الإغلاق بعد الإجراء الثاني بمحاكاة مراجعة بشرية","نقص أدلة الإجراء الثاني: لا قياس جديد ولا إغلاق"]:
+                      expect(page.get_by_text(message,exact=True)).to_be_visible()
+                  print(f'repeated case lifecycle passed {width}x{height}')
                   print(f'case lifecycle passed {width}x{height}')
                   print(f'evidence review screening passed {width}x{height}')
                   print(f'exposure comparison passed {width}x{height}')
