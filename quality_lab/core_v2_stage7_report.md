@@ -28,3 +28,14 @@ Evidence references and role assertions are synthetic metadata, not authenticate
 - [Browser 51029226478](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51029226478): Chromium desktop 1280x800 and mobile 390x844 verified requested-resolution card and previous coverage scenario; both passed. Synthetic preview only.
 - [Security 51029226501](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51029226501): Bandit medium/high severity findings 0, low severity findings 4 (B101 assert_used); pip-audit failed with one known vulnerability in Pillow 13.0.0 (CVE-2026-137940), no fix version reported by this run. No suppression. Security gate remains open.
 - Independent human-reviewed 200-pair corpus: 0/200. No new external model accuracy, customer impact or field evaluation claimed. Stage 6 approval remains open. Stage G work remains experimental.
+
+## Same-scope exposure-adjusted comparison — evidence from 7d9afb95855c428de1eaa070b864d5b1b6230302
+Added core_exposure_compare.py and volume_scenario; same authorized synthetic tenant/service/channel, consecutive equal completed periods, identical exposure definition. Trust only summaries derived within the synthetic lab; roles are supplied by caller, not authenticated here. Incomplete coverage/exposure and zero transactions block trend output. Compare exact integer cross-products before rounding; zero prior complaints blocks relative percent, not absolute difference. Reject live rows/invalid/inconsistent denominators and cross-scope comparisons. No statistical significance or causality established; no existing risk threshold or auto-alert behavior changed.
+
+Fabricated retail example: 12/1000 -> 8/1000, rate delta -4 per 1000 and relative -33.33%. Distinct fabricated volume reversal: 12 records/1000 transactions -> 16/2000, count +33.33% vs rate -33.33%, so raw count and rate directions disagree. The display explicitly separates both and marks unavailable when coverage incomplete. These are computed fixture values, not field measurements.
+
+Verified actual CI:
+- [Regression 51054572082](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51054572082/job/157634971360): 333 executions, 328 distinct, no failures, 2.683 s. 12 new unit tests and one UI integration test passed. Local 24 coverage + comparison unit tests passed.
+- [Browser 51054571505](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51054571505/job/157634970645): Chromium 1280x800 and 390x844; new comparison, volume reversal, existing navigation, prior coverage and no horizontal overflow passed.
+- [Security 51054571464](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51054571464/job/157634970309): Bandit 0 low/medium/high; dependency audit failed one known Pillow 13.0.0 CVE-2026-137940; no bypass.
+- [LUB sarcasm diagnostic](core_v2_lub_sarcasm_report.md) completed; no model approved for auto-escalation. Independent reviewed pairs 0/200. No production/paid services.
