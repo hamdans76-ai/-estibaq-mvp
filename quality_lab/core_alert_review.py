@@ -4,6 +4,8 @@ Heuristics are fixed laboratory probes, not calibrated risk probabilities or ale
 The caller must authenticate tenant/roles and verify ledger/source evidence elsewhere.
 """
 from collections import Counter, defaultdict
+from hashlib import sha256
+import json
 from datetime import date, timedelta, timezone
 from itertools import islice
 from quality_lab.core_coverage_ledger import summarize
@@ -21,6 +23,7 @@ MIN_DAYS = 2
 MIN_DELTA = 2  # per 1000 transactions
 MAX_ROWS = 10000
 MAX_LEDGER = 1000
+EVIDENCE_SCHEMA = "weekly-input-projection-v1"
 
 
 def _bounded(rows, maximum):
@@ -100,6 +103,22 @@ def review_escalation(ledger_rows, complaint_rows, scope, end, as_of, *, tenant,
     expected={r.day:r.complaint_records for r in ledgers if r.scope==scope and start<=r.day<end}
     if any(actual[d]!=v for d,v in expected.items()):
         return dict(base,status="blocked",blocked_reason="daily_record_mismatch")
+    # Hash only the canonical, scoped projection used by the review.
+    # This binds the admitted metadata and source-reference strings, not raw
+    # complaint content or external authenticity. Order and exact duplicates
+    # do not alter the accepted projection.
+    manifest=dict(schema=EVIDENCE_SCHEMA,policy=POLICY,
+        scope=[scope.tenant,scope.service,scope.channel],
+        start=start.isoformat(),end=end.isoformat(),categories=sorted(categories),
+        days=sorted([dict(day=r.day.isoformat(),status=r.status,coverage_ref=r.coverage_ref,
+                          transactions=r.transactions,complaint_records=r.complaint_records,
+                          transaction_ref=r.transaction_ref,complaint_ref=r.complaint_ref)
+                     for r in ledgers if r.scope==scope and start<=r.day<end],key=lambda r:r["day"]),
+        complaints=sorted([dict(source_id=r["source_id"],category=r["category"],
+                                author_token=r["author_token"],published_at=r["published_at"])
+                           for r in intake["rows"]],key=lambda r:r["source_id"]))
+    digest=sha256(json.dumps(manifest,sort_keys=True,separators=(",",":"),ensure_ascii=False,
+                              allow_nan=False).encode("utf-8")).hexdigest()
     results=[]
     for cat in sorted(categories):
         p=previous[cat]; c=len(current[cat])
@@ -125,4 +144,4 @@ def review_escalation(ledger_rows, complaint_rows, scope, end, as_of, *, tenant,
                 review_candidates=[r["category"] for r in results if r["review_candidate"]],
                 exact_duplicates=intake["duplicates"],uncategorized_records=unknown,
                 prior_transactions=n1,current_transactions=n2,
-                daily_reconciliation="passed")
+                daily_reconciliation="passed",evidence_schema=EVIDENCE_SCHEMA,evidence_digest=digest)

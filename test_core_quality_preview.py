@@ -73,3 +73,12 @@ class QualityPreviewTests(unittest.TestCase):
         self.assertEqual(len(app.exception),0)
         for label in ('استعادة الحالة من SQLite: تطابق السجل','بعد الاستعادة: 2 إجراء مقاس، 9 حدثًا محفوظًا'):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
+
+    def test_case_recovery_preview(self):
+        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        self.assertEqual(len(app.exception),0)
+        self.assertFalse(any('استعادة بعد انقطاع التأكيد: دون تكرار الحدث' in m.value for m in app.markdown))
+        app.checkbox[0].check().run()
+        self.assertEqual(len(app.exception),0)
+        for label in ('استعادة بعد انقطاع التأكيد: دون تكرار الحدث','بصمة بيانات القياس: مرتبطة بالسجل'):
+            self.assertTrue(any(label in m.value for m in app.markdown),label)

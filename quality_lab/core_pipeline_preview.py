@@ -6,6 +6,7 @@ from quality_lab.core_exposure_compare import compare_exposure
 from quality_lab.core_alert_demo import run_example
 from quality_lab.core_case_demo import example_timeline, example_repeated_timeline
 from quality_lab.core_case_store_demo import run_persistence_demo
+from quality_lab.core_case_recovery_demo import recovery_demo
 from quality_lab.core_pipeline import run
 from quality_lab.core_knowledge import Document
 
@@ -182,6 +183,11 @@ def render(st):
             st.write('استعادة الحالة من SQLite: تطابق السجل')
         if restored['final']=='reviewed_closed':
             st.write(f"بعد الاستعادة: {restored['completed_cycles']} إجراء مقاس، {restored['events']} حدثًا محفوظًا")
+        recovery=recovery_demo(now.date())
+        if recovery['second']=='already_committed' and recovery['events']==2:
+            st.write('استعادة بعد انقطاع التأكيد: دون تكرار الحدث')
+        if recovery['evidence_bound']:
+            st.write('بصمة بيانات القياس: مرتبطة بالسجل')
         st.caption('قاعدة مؤقتة للمحاكاة فقط؛ لا تخزين لبيانات المستخدمين.')
     st.caption('بيانات اصطناعية، لا إجراء أو مراجعة بشرية فعلية، ولا استنتاج سببي.')
     st.caption('التعلم: بانتظار بيانات مراجعة مستقلة')

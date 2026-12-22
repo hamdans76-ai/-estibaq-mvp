@@ -93,6 +93,7 @@ class CaseTimeline:
         chosen=next(r for r in result["category_results"] if r["category"]==self.category)
         return self._append(events,now,actor,"detected","detected",
             screening_end=end.isoformat(),screening_policy=result["policy"],
+            evidence_schema=result["evidence_schema"],evidence_digest=result["evidence_digest"],
             baseline_records=chosen["current_records"],baseline_transactions=result["current_transactions"])
 
     def acknowledge(self,*,tenant,roles,actor,now,checkpoint):
@@ -173,6 +174,7 @@ class CaseTimeline:
         step_outcome="observed_decrease" if step_diff<0 else "observed_increase" if step_diff>0 else "unchanged"
         return self._append(events,now,actor,"measured","measured" if diff<0 and step_diff<0 else "needs_followup",
              cycle=implemented["cycle"],followup_start=first_day.isoformat(),followup_end=end.isoformat(),
+             evidence_schema=result["evidence_schema"],evidence_digest=result["evidence_digest"],
              followup_transactions=n2,followup_records=c2,
              previous_records=p,previous_transactions=n,previous_rate=round(1000*p/n,2),
              baseline_rate=round(1000*c1/n1,2),followup_rate=round(1000*c2/n2,2),
@@ -201,7 +203,7 @@ class CaseTimeline:
             followup_rate=None,delta_per_1000=None,baseline_records=None,baseline_transactions=None,
             followup_records=None,followup_transactions=None,causality_established=False,
             auto_action=False,cycles=[],completed_cycles=0,retry_available=False,cycle_limit=MAX_CYCLES,
-            step_delta_per_1000=None,step_outcome=None,latest_measurement_cycle=None,stage_log=[{"event":e["event"],"at":e["at"]} for e in events])
+            step_delta_per_1000=None,step_outcome=None,latest_measurement_cycle=None,baseline_evidence_digest=None,stage_log=[{"event":e["event"],"at":e["at"]} for e in events])
         if not events:
             return result
         by_kind={e["event"]:e for e in events}
@@ -211,6 +213,7 @@ class CaseTimeline:
             detection_to_closure_hours=hours("detected","closed"))
         opened=events[0]
         result.update(baseline_records=opened["baseline_records"],baseline_transactions=opened["baseline_transactions"])
+        result["baseline_evidence_digest"]=opened.get("evidence_digest")
         result["baseline_rate"]=round(1000*opened["baseline_records"]/opened["baseline_transactions"],2)
         if "measured" in by_kind:
             result["latest_measurement_cycle"]=by_kind["measured"]["cycle"]
@@ -228,6 +231,8 @@ class CaseTimeline:
                     "followup_start","followup_end","previous_records","previous_transactions","previous_rate",
                     "followup_records","followup_transactions","followup_rate","baseline_rate",
                     "delta_per_1000","step_delta_per_1000","outcome","step_outcome")})
+            if measured:
+                item["evidence_digest"]=measured.get("evidence_digest")
             result["cycles"].append(item)
         if result["cycles"]:
             result["assignment_to_implementation_hours"]=result["cycles"][-1]["implementation_hours"]

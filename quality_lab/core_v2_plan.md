@@ -45,3 +45,7 @@ Permit a distinct revision/action reference only after verified needs_followup. 
 
 ## Stage G continuation: persistent case ledger
 Use local SQLite, existing CaseTimeline and AuditChain, exact tenant/service/channel/case primary key, caller-authenticated roles, externally trusted checkpoint and key, transactional verify/append with stale-writer rejection. Test restart including a separate process, concurrent updates, rollback, cross-scope access and stored-event tampering. Persist signed aggregate events, not raw complaints; reference contents and external checkpoint durability remain external responsibilities. Bound at 1000 lab events per case. UI uses temporary fabricated DB only; no production or paid storage.
+
+
+## Stage G continuation: explicit prepared-event recovery and evidence binding
+Add opt-in prepare/recover protocol to CaseStore: sign the exact authorized single event and require a caller-retained trusted pending ticket before attempt; recovery role, same scope and base head, transactional apply or confirm exact already-committed head, fail closed on divergence. Do not auto-adopt DB head. Test child exit after commit. Bind a canonical SHA-256 digest of accepted scoped review metadata, daily counts and reference strings to detected/measured events. Digest does not establish authenticity of external sources or raw text. Existing direct apply remains unchanged in purpose; no production authentication or durable independent journal provisioning.
