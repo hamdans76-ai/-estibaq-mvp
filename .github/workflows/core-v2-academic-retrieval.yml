@@ -1,0 +1,35 @@
+name: Estibaq V2 academic BGE retrieval pilot
+on:
+  push:
+    branches: [feature/estibaq-ai-core-v2]
+    paths: ['.github/workflows/core-v2-academic-retrieval.yml','quality_lab/core_arbanking_retrieval.py','test_core_arbanking_retrieval.py']
+permissions:
+  contents: read
+jobs:
+  intent-retrieval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TORCH_FORCE_WEIGHTS_ONLY_LOAD: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install transformers==4.56.2 sentencepiece scikit-learn==1.9.1
+      - run: python -m unittest test_core_arbanking_retrieval -v
+      - name: Retrieve pinned original author files and compare all methods
+        run: |
+          base=https://raw.githubusercontent.com/SinaLab/ArBanking77/2e3a5639e254bc28828ed0af6d3059d64d3b97fc/data
+          curl --fail --location --silent --show-error --max-time 60 --max-filesize 6000000 "$base/Banking77_Arabized_MSA_PAL_train.csv" -o /tmp/estibaq-retrieval-train.csv
+          curl --fail --location --silent --show-error --max-time 60 --max-filesize 6000000 "$base/Banking77_Arabized_Saudi_test.csv" -o /tmp/estibaq-retrieval-test.csv
+          python -m quality_lab.core_arbanking_retrieval /tmp/estibaq-retrieval-train.csv /tmp/estibaq-retrieval-test.csv
+      - name: Cleanup authors' data
+        if: always()
+        run: rm -f /tmp/estibaq-retrieval-train.csv /tmp/estibaq-retrieval-test.csv
