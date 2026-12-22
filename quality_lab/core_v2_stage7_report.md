@@ -10,3 +10,9 @@ The earlier continuity document names this work as Stage G (coverage, operating 
 
 ## Gates
 Evidence references and role assertions are synthetic metadata, not authenticated or verified external sources. Actual service transactions, coverage and complaint records must be supplied by an authorized organization in a separate environment; investigate data quality and privacy, database RLS, sample representativeness and security before field validation. No production changes, no paid services, no field trial or approval. Stage 6 independent sample remains zero.
+
+## Verified run evidence from 640864a7
+- [Regression 51027554033](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51027554033): 258 executions, 253 unique test names, zero failures, 1.624s. 12 coverage unit tests and the new UI integration test passed.
+- [Browser 51027554097](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51027554097): actual Chromium checks passed on 1280x800 and 390x844, navigation and coverage simulation 6/7 -> 7/7, ESQI 83.75 and rate 8.0, no horizontal document overflow. No production browser tested.
+- [Security 51027554131](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51027554131): static code scan no issues; dependency gate fails on Pillow 13.0.0 CVE-2026-137940. No suppression or paid services.
+- Main remained f04baefec3853bc1c00f9bada1516f1b23bdaca0. Stage 6 independent reviewed data remain zero. Added Arabic collection guide and blank reviewer CSV headers for user to coordinate human review; not imported data or completed reviews.
