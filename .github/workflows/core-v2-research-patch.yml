@@ -1,0 +1,65 @@
+name: Estibaq V2 external synthetic training and Pillow patch
+on:
+  push:
+    branches: [feature/estibaq-ai-core-v2]
+    paths: ['.github/workflows/core-v2-research-patch.yml', 'quality_lab/core_external_sample.py', 'test_core_external_sample.py']
+permissions:
+  contents: read
+jobs:
+  external-synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install scikit-learn==1.9.1
+      - run: python -m unittest test_core_external_sample -v
+      - name: Fetch only pinned public free synthetic sample
+        run: |
+          curl --fail --location --silent --show-error --max-time 60 --max-filesize 1000000 -o /tmp/estibaq-sample.jsonl 'https://huggingface.co/datasets/dev-hussein/saudi-arabic-cs-conversations/resolve/c256760b6c4e641a65585196793e9a2bb9fb7d85/data/sample_100.jsonl'
+          python -m quality_lab.core_external_sample /tmp/estibaq-sample.jsonl
+          rm -f /tmp/estibaq-sample.jsonl
+      - name: Cleanup sample even on failed run
+        if: always()
+        run: rm -f /tmp/estibaq-sample.jsonl
+  upstream-pillow-patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ADMIN_PASSWORD: isolated-test-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r quality_lab/requirements-core-v2-lock.txt
+      - name: Build official upstream correction at verified pinned commit
+        run: |
+          pip install --no-deps --force-reinstall 'pillow @ git+https://github.com/python-pillow/Pillow.git@f1d7ae17507a9131ee5f7599dd045a6ef4d40e08'
+          pip check
+          python -c 'import PIL; print("Experimental patched Pillow:", PIL.__version__)'
+      - name: Verify official correction in runtime
+        run: |
+          python - <<'PY'
+          from PIL import Image, ImageMath
+          a = Image.new("I", (1, 1), -(2**31))
+          b = Image.new("I", (1, 1), -1)
+          for name, op, expected in [
+              ("division", lambda x: x["a"] / x["b"], -(2**31)),
+              ("modulo", lambda x: x["a"] % x["b"], 0),
+          ]:
+              result = ImageMath.lambda_eval(op, a=a, b=b).getpixel((0, 0))
+              if result != expected:
+                  raise RuntimeError("patched arithmetic regression")
+              print(name, "boundary check passed")
+          PY
+      - run: python -m unittest discover -v
+      - run: python -m compileall -q quality_lab
+      - name: Note release dependency gate is independent
+        run: echo "Experimental pinned upstream patch only. Stable lock and the standard security audit are unchanged."
