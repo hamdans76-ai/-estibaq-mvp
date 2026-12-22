@@ -57,3 +57,26 @@ Actual verification:
 - Local 19 new unit tests passed. [Regression 51062540097](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51062540097/job/157662285269): 353 executions, 348 distinct, all passed, 4.025 s. 19 units + 1 integration UI test added.
 - [Browser 51062540121](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51062540121/job/157662285731) passed on Chromium 1280x800 and 390x844, new screening and prior checks.
 - [Security 51062540093](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51062540093/job/157662285741) Bandit 0 low/medium/high; dependency audit remains failed on Pillow 13.0.0 CVE-2026-137940. Main unchanged f04baefec3853bc1c00f9bada1516f1b23bdaca0. Independent human-reviewed pairs 0/200. No paid services or production changes. No Stage 6/7 approval.
+
+
+## Evidence-linked case lifecycle — verified cad47cb566dc70816e3679ee8ae677ce5a4af95b
+Added core_case_timeline.py, core_case_demo.py, 24 unit tests and one UI integration test. Only open a synthetic case when the actual evidence-linked screen returns the specified category as a review candidate. The case is scoped to one tenant/service/channel/category with explicit taxonomy, not a cross-scope incident. The original detection-week category count and transactions are retained. The existing complete daily reconciliation gate is reused for the post-implementation week; the preceding seven days also need valid evidence. Compare exact integer cross-products, not rounded rates. Post period starts on the first complete UTC day after implementation and ends seven days later. The fabricated overlapping prior days retain the screening records in the demonstration. A blocked measurement leaves the case implemented and can be retried; an unchanged or rising rate yields needs_followup and cannot close. The lab does not yet model repeated corrective-action cycles.
+
+Authorization is supplied by caller: analyst opens/acknowledges/assigns, assigned case_owner records implementation, separate analyst+case_verifier measures, distinct case_reviewer (neither owner nor verifier) explicitly closes only a measured case with observed decrease. Require evidence references and chronological aware timestamps. Reuse in-memory HMAC chain; stale checkpoints, tampering and truncation against caller-supplied trusted checkpoint are rejected. No production authentication, durable checkpoint/evidence store or validation of submitted reference contents provided here; no actual human review, customer data, action, notification or causality proof. Fixed seven days and descriptive decrease-only closure are lab design choices, not calibrated policy. Summary excludes actor tokens and raw complaint data.
+
+| Fabricated scenario | Detection week | Follow-up week | Rate per 1000 | State |
+|---|---|---|---|---|
+| Decrease | 8 / 700 | 2 / 700 | 11.43 to 2.86 (delta -8.57) | reviewed_closed via simulated explicit review |
+| Increase | 8 / 700 | 10 / 700 | 11.43 to 14.29 | needs_followup |
+| Unchanged | 8 / 700 | 8 / 700 | 11.43 to 11.43 | needs_followup |
+| Incomplete follow-up | 8 / 700 | unavailable | unavailable | implemented, no closure |
+| Incomplete screening | unavailable | unavailable | unavailable | screening_blocked, no case |
+
+Simulated elapsed times: detect-to-acknowledge 2 h, assign-to-implement 24 h, detect-to-reviewed-close 218 h; 75% decrease in the fabricated equal-exposure example. No field KPI asserted.
+
+Verified actual evidence:
+- Local 24/24 new unit tests passed, 0.013 s.
+- [Regression 51066562758](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51066562758/job/157676087598): 378 test executions, 373 distinct identifiers, all passed, 4.386 s (25 added executions, including the new UI integration).
+- [Browser 51066562836](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51066562836/job/157676079816): Chromium desktop 1280x800 and mobile 390x844 both passed new lifecycle assertions, prior screen/comparison/coverage checks and no horizontal overflow.
+- [Security 51066562800](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51066562800/job/157676081712): Bandit no findings low/medium/high; dependency audit failed Pillow 13.0.0 CVE-2026-137940, no suppression. [Latest stable release](https://github.com/python-pillow/Pillow/releases/tag/13.0.0) checked 2026-12-22. Main unchanged f04baefec3853bc1c00f9bada1516f1b23bdaca0.
+- Independent human-reviewed pair dataset remains 0/200; no new BGE accuracy claim, Stage 6/7 approval, production change or paid activation.
