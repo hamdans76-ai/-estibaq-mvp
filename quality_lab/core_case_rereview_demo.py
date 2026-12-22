@@ -11,7 +11,7 @@ from quality_lab.core_case_store import empty_checkpoint
 from quality_lab.core_linked_case_store import LinkedCaseStore
 
 
-def run_rereview_demo(as_of, *, changed=False):
+def run_rereview_demo(as_of, *, changed=False, disposition=None):
     day=as_of-timedelta(days=1)
     l,r,scope=example(day)
     reg=dict(tenant="demo",roles={"source_registrar"},actor="demo-registrar")
@@ -21,7 +21,12 @@ def run_rereview_demo(as_of, *, changed=False):
     an=dict(tenant="demo",roles={"analyst"},actor="demo-analyst")
     independent=dict(tenant="demo",roles={"analyst","case_evidence_reviewer"},actor="demo-case-evidence-reviewer")
     digest=review_escalation(l,r,scope,day,day,tenant="demo",roles={"analyst"},categories={"delivery_delay"})["evidence_digest"]
+    if disposition not in (None,"qualifying","nonqualifying") or (disposition is not None and not changed):
+        raise ValueError("invalid disposition demo")
     alternative=[replace(x,transactions=x.transactions*6) if x.day>=day-timedelta(days=7) else x for x in l] if changed else l
+    if disposition=="qualifying":
+        alternative=list(l)
+        alternative[-1]=replace(l[-1],coverage_ref="corrected-fixture")
     alternative_digest=review_escalation(alternative,r,scope,day,day,tenant="demo",roles={"analyst"},categories={"delivery_delay"})["evidence_digest"]
     keys=(token_bytes(32),token_bytes(32))
     with TemporaryDirectory() as tmp:
@@ -47,6 +52,20 @@ def run_rereview_demo(as_of, *, changed=False):
             pending=store.impact(scope,registry_id,h,{ident[1]:("delivery_delay",cp,None)},**an)
             approved=store.approve_correction(*ident,cp,registry_id,h,2,alternative,r,"fixture-correction",
                 now=_time(day,12),tenant="demo",roles={"analyst","case_correction_reviewer"},actor="demo-corrector")
+            if disposition is not None:
+                outcome=store.dispose_corrected_detection(*ident,approved["checkpoint"],registry_id,h,3,alternative,r,
+                    "fixture-disposition",successor_id="case-successor" if disposition=="qualifying" else None,
+                    now=_time(day,13),tenant="demo",roles={"analyst","case_disposition_reviewer"},actor="demo-disposer")
+                inventory={ident[1]:("delivery_delay",outcome["checkpoint"],None)}
+                if outcome["successor_checkpoint"]:
+                    inventory["case-successor"]=("delivery_delay",outcome["successor_checkpoint"],None)
+                restored=LinkedCaseStore(path,*keys)
+                projected=restored.impact(scope,registry_id,h,inventory,**an)
+                parent=next(c for c in projected["cases"] if c["case_id"]==ident[1])
+                return dict(status=outcome["status"],historical_frozen=outcome["historical_case_frozen"],
+                            new_cases=int(outcome["successor_checkpoint"] is not None),
+                            link_status=parent["dispositions"][0]["link_status"],history=outcome["checkpoint"][0],
+                            auto_action=False,synthetic=True)
             restored=LinkedCaseStore(path,*keys)
             after=restored.impact(scope,registry_id,h,{ident[1]:("delivery_delay",approved["checkpoint"],None)},**an)
             summary=restored.cases.summary(*ident,approved["checkpoint"],**an)

@@ -98,8 +98,15 @@ class CaseStore:
             (*self._identity(case),entry["seq"],json.dumps(entry,allow_nan=False)))
 
     @staticmethod
+    def _require_not_disposed(events):
+        if any(e["event"]=="corrected_detection_disposed" for e in events):
+            raise ValueError("historical case is frozen after disposition")
+
+    @staticmethod
     def _require_linked_path(case,checkpoint,operation):
-        if operation in ("measure","close") and any(e.get("provenance") is not None for e in case._events(checkpoint)):
+        events=case._events(checkpoint)
+        CaseStore._require_not_disposed(events)
+        if operation in ("measure","close") and any(e.get("provenance") is not None for e in events):
             raise ValueError("linked case requires current provenance gate")
 
     def apply(self,scope,case_id,category,checkpoint,operation,*args,

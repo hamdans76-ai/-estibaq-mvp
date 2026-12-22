@@ -375,3 +375,194 @@ class ReReviewTests(unittest.TestCase):
         x=run_rereview_demo(D+timedelta(days=1),changed=True)
         self.assertEqual((x["historical_rate"],x["corrected_rate"],x["qualifies"],x["pending"],x["approved"],x["blocked"],x["events"]),
                          (11.43,1.90,False,1,1,1,3))
+
+
+    def qualifying_correction(self):
+        self.revoke()
+        l=list(self.l); l[-1]=replace(l[-1],coverage_ref="new-evidence")
+        self.attest("source-3","evidence-3",self.review_digest(l,self.r,D),_time(D,10))
+        self.replace(receipt="evidence-3",l=l)
+        self.approve(l)
+        return l
+
+    def dispose(self,l,successor_id=None,seq=3,now=None,auth=None,head=None,case_head=None):
+        if auth is None:
+            auth=dict(tenant="demo",roles={"analyst","case_disposition_reviewer"},actor="disposer")
+        out=self.store.dispose_corrected_detection(*self.ident,case_head or self.cp,self.regid,head or self.h,
+            seq,l,self.r,"disposition",successor_id=successor_id,now=now or _time(D,13),**auth)
+        self.cp=out["checkpoint"]
+        return out
+
+    def test_disposition_nonqualifying_no_successor(self):
+        l=self.changed_revision(); self.approve(l)
+        before=self.raw("SELECT entry FROM case_events_v1 ORDER BY seq")
+        out=self.dispose(l)
+        self.assertEqual(out["status"],"corrected_screen_not_qualifying")
+        self.assertIsNone(out["successor_checkpoint"])
+        self.assertEqual(self.raw("SELECT entry FROM case_events_v1 WHERE seq<=3 ORDER BY seq"),before)
+        self.assertEqual(self.summary()["baseline_rate"],11.43)
+        self.assertEqual(self.summary()["state"],"detected")
+        self.assertEqual(self.impact()["dispositions"][0]["status"],"recorded")
+        self.assertTrue(out["historical_case_frozen"])
+
+    def test_disposition_qualifying_successor_atomic_lineage(self):
+        l=self.qualifying_correction()
+        out=self.dispose(l,"case-2")
+        self.assertEqual(out["status"],"successor_opened")
+        self.store=LinkedCaseStore(self.path,*self.keys)
+        child=out["successor_checkpoint"]
+        inventory={"case-1":("delivery_delay",self.cp,None),"case-2":("delivery_delay",child,None)}
+        impact=self.store.impact(self.scope,self.regid,self.h,inventory,**AN)
+        self.assertEqual(impact["cases"][0]["dispositions"][0]["link_status"],"verified_opening_link")
+        self.assertEqual(impact["cases"][1]["supersedes"]["case_id"],"case-1")
+        self.assertEqual(impact["cases"][1]["status"],"current")
+        self.assertEqual(self.store.cases.summary(self.scope,"case-2","delivery_delay",child,**AN)["state"],"detected")
+        cp=self.store.cases.apply(self.scope,"case-2","delivery_delay",child,"acknowledge",now=_time(D,14),**AN)
+        self.assertEqual(cp[0],2)
+
+    def test_disposition_qualifying_requires_successor(self):
+        l=self.qualifying_correction()
+        with self.assertRaisesRegex(ValueError,"successor required"):
+            self.dispose(l)
+
+    def test_disposition_nonqualifying_rejects_successor(self):
+        l=self.changed_revision(); self.approve(l)
+        with self.assertRaisesRegex(ValueError,"successor required"):
+            self.dispose(l,"case-2")
+
+    def test_disposition_no_same_id_or_duplicate(self):
+        l=self.qualifying_correction()
+        with self.assertRaisesRegex(ValueError,"distinct successor"):
+            self.dispose(l,"case-1")
+        self.dispose(l,"case-2")
+        with self.assertRaisesRegex(ValueError,"frozen"):
+            self.dispose(l,"case-3")
+
+    def test_disposition_successor_collision_rolls_back(self):
+        l=self.qualifying_correction()
+        self.store.apply_linked(self.scope,"case-2","delivery_delay",empty_checkpoint(),self.regid,self.h,
+            "open",l,self.r,D,evidence_id="evidence-3",now=_time(D,12),**AN)
+        with self.assertRaisesRegex(ValueError,"checkpoint"):
+            self.dispose(l,"case-2")
+        self.assertEqual(self.cp[0],3)
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1 WHERE case_id='case-1'"),[(3,)])
+
+    def test_disposition_parent_write_failure_rolls_back_child(self):
+        from unittest.mock import patch
+        l=self.qualifying_correction()
+        original=self.store.cases._insert
+        def fail_parent(db,case,entry):
+            if case.case_id=="case-1":
+                raise sqlite3.OperationalError("fixture parent failure")
+            return original(db,case,entry)
+        with patch.object(self.store.cases,"_insert",side_effect=fail_parent):
+            with self.assertRaises(sqlite3.OperationalError):
+                self.dispose(l,"case-2")
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1 WHERE case_id='case-2'"),[(0,)])
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1 WHERE case_id='case-1'"),[(3,)])
+
+    def test_disposition_frozen_case_direct_and_linked_transitions(self):
+        l=self.changed_revision(); self.approve(l); self.dispose(l)
+        with self.assertRaisesRegex(ValueError,"frozen"):
+            self.store.cases.apply(*self.ident,self.cp,"acknowledge",now=_time(D,14),**AN)
+        with self.assertRaisesRegex(ValueError,"frozen"):
+            self.store.cases.prepare(*self.ident,self.cp,"acknowledge",now=_time(D,14),**AN)
+        with self.assertRaisesRegex(ValueError,"frozen"):
+            self.store.apply_linked(*self.ident,self.cp,self.regid,self.h,"close","decision",now=_time(D,14),**CLOSE)
+        with self.assertRaisesRegex(ValueError,"frozen"):
+            self.replace(receipt="evidence-2",now=_time(D,14))
+
+    def test_disposition_stale_case_and_registry(self):
+        l=self.qualifying_correction(); old_h=self.h; old_cp=self.cp
+        self.attest("source-4","evidence-4",self.digest,_time(D,12))
+        with self.assertRaisesRegex(ValueError,"checkpoint"):
+            self.dispose(l,"case-2",head=old_h)
+        self.dispose(l,"case-2")
+        with self.assertRaisesRegex(ValueError,"checkpoint"):
+            self.dispose(l,"case-3",case_head=old_cp)
+
+    def test_disposition_scope_and_role(self):
+        l=self.qualifying_correction()
+        for auth in (AN,RR,dict(AN,roles={"case_disposition_reviewer"}),dict(AN,tenant="other",roles={"analyst","case_disposition_reviewer"})):
+            with self.assertRaises(PermissionError):
+                self.dispose(l,"case-2",auth=auth)
+
+    def test_disposition_distinct_reviewer(self):
+        l=self.qualifying_correction()
+        for actor in ("analyst","rereviewer","corrector","registrar","origin","submitter","reviewer"):
+            auth=dict(tenant="demo",roles={"analyst","case_disposition_reviewer"},actor=actor)
+            with self.assertRaises(PermissionError):
+                self.dispose(l,"case-2",auth=auth)
+
+    def test_disposition_rejects_unapproved(self):
+        l=self.changed_revision()
+        with self.assertRaisesRegex(ValueError,"approved corrected detection"):
+            self.dispose(l,seq=2)
+
+    def test_disposition_rejects_mismatch(self):
+        l=self.qualifying_correction()
+        with self.assertRaisesRegex(ValueError,"recomputation mismatch"):
+            self.dispose(self.l,"case-2")
+
+    def test_disposition_rejects_revoked_correction(self):
+        l=self.qualifying_correction()
+        self.revoke("source-3",_time(D,13))
+        with self.assertRaisesRegex(ValueError,"no longer valid"):
+            self.dispose(l,"case-2",now=_time(D,14))
+
+    def test_disposition_revocation_flags_parent_and_child(self):
+        l=self.qualifying_correction(); out=self.dispose(l,"case-2")
+        self.revoke("source-3",_time(D,14))
+        impact=self.store.impact(self.scope,self.regid,self.h,
+            {"case-1":("delivery_delay",self.cp,None),"case-2":("delivery_delay",out["successor_checkpoint"],None)},**AN)
+        self.assertEqual(impact["cases"][0]["dispositions"][0]["status"],"disposition_evidence_invalid")
+        self.assertEqual(impact["cases"][1]["status"],"requires_re_review")
+        self.assertEqual(impact["requires_re_review"],2)
+        self.assertFalse(impact["auto_action"])
+
+    def test_disposition_missing_child_inventory_not_verified(self):
+        l=self.qualifying_correction(); self.dispose(l,"case-2")
+        self.assertEqual(self.impact()["dispositions"][0]["link_status"],"not_in_inventory")
+
+    def test_disposition_rejects_historical_action_case(self):
+        self.measure()
+        self.revoke("source-1",_time(self.end,10))
+        l=list(self.l); l[-1]=replace(l[-1],coverage_ref="corrected")
+        self.attest("source-3","evidence-3",self.review_digest(l,self.r,D),_time(self.end,10))
+        self.replace(receipt="evidence-3",l=l,now=_time(self.end,11))
+        self.approve(l,seq=6,now=_time(self.end,12))
+        with self.assertRaisesRegex(ValueError,"historical action case"):
+            self.dispose(l,"case-2",seq=7,now=_time(self.end,13))
+
+    def test_disposition_tamper_child_rejected(self):
+        l=self.qualifying_correction(); out=self.dispose(l,"case-2")
+        e=json.loads(self.raw("SELECT entry FROM case_events_v1 WHERE case_id='case-2' AND seq=1")[0][0])
+        e["event"]["supersedes"]["case_id"]="forged"
+        self.raw("UPDATE case_events_v1 SET entry=? WHERE case_id='case-2' AND seq=1",(json.dumps(e),))
+        with self.assertRaisesRegex(ValueError,"checkpoint"):
+            self.store.impact(self.scope,self.regid,self.h,
+                {"case-1":("delivery_delay",self.cp,None),"case-2":("delivery_delay",out["successor_checkpoint"],None)},**AN)
+
+    def test_disposition_demo_both_paths(self):
+        a=run_rereview_demo(D+timedelta(days=1),changed=True,disposition="qualifying")
+        b=run_rereview_demo(D+timedelta(days=1),changed=True,disposition="nonqualifying")
+        self.assertEqual((a["status"],a["new_cases"],a["link_status"],a["history"]),
+                         ("successor_opened",1,"verified_opening_link",4))
+        self.assertEqual((b["status"],b["new_cases"],b["link_status"],b["history"]),
+                         ("corrected_screen_not_qualifying",0,"not_applicable",4))
+        self.assertTrue(a["historical_frozen"] and b["historical_frozen"])
+
+    def test_disposition_recovery_ticket_cannot_bypass_freeze(self):
+        l=self.changed_revision(); self.approve(l)
+        base=self.cp
+        ticket=self.store.cases.prepare(*self.ident,base,"acknowledge",now=_time(D,13),**AN)
+        self.dispose(l)
+        with self.assertRaises(ValueError):
+            self.store.cases.recover(*self.ident,base,ticket,tenant="demo",roles={"case_recovery"},actor="recovery")
+        self.assertEqual(self.summary()["state"],"detected")
+
+    def test_disposition_backdated_rolls_back_successor(self):
+        l=self.qualifying_correction()
+        with self.assertRaisesRegex(ValueError,"non-monotonic"):
+            self.dispose(l,"case-2",now=_time(D,11))
+        self.assertEqual(self.raw("SELECT count(*) FROM case_events_v1 WHERE case_id='case-2'"),[(0,)])

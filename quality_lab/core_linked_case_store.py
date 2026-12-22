@@ -6,7 +6,7 @@ Historical states are not rewritten or automatically reopened.
 import sqlite3
 from datetime import date,datetime,timezone
 from contextlib import closing
-from quality_lab.core_case_store import CaseStore,_checkpoint,MAX_EVENTS
+from quality_lab.core_case_store import CaseStore,_checkpoint,MAX_EVENTS,empty_checkpoint
 from quality_lab.core_source_store import SourceStore
 from quality_lab.core_alert_review import review_escalation
 from quality_lab.core_case_timeline import _token
@@ -82,6 +82,7 @@ class LinkedCaseStore:
                 raise ValueError("linked decision predates registry evidence")
             events=case._events(case_head)
             if operation!="open":
+                self.cases._require_not_disposed(events)
                 if not events or not events[0].get("provenance"):
                     raise ValueError("case not opened with linked provenance")
                 for _,event in _links(events):
@@ -137,6 +138,7 @@ class LinkedCaseStore:
             self.cases._load(db,case,case_head)
             self.sources._load(db,registry,registry_head)
             events=case._events(case_head)
+            self.cases._require_not_disposed(events)
             source_events=registry._events(registry_head)
             if source_events and datetime.fromisoformat(source_events[-1]["at"])>now.astimezone(timezone.utc):
                 raise ValueError("re-review predates registry evidence")
@@ -226,6 +228,7 @@ class LinkedCaseStore:
             self.cases._load(db,case,case_head)
             self.sources._load(db,registry,registry_head)
             events=case._events(case_head)
+            self.cases._require_not_disposed(events)
             source_events=registry._events(registry_head)
             if source_events and datetime.fromisoformat(source_events[-1]["at"])>now:
                 raise ValueError("correction predates registry evidence")
@@ -284,6 +287,105 @@ class LinkedCaseStore:
                     corrected_qualifies=qualifies,historical_case_blocked=True,
                     requires_new_case_review=True,historical_state=events[-1]["state"],auto_action=False)
 
+    def dispose_corrected_detection(self,scope,case_id,category,case_head,registry_id,registry_head,
+                                    approval_seq,ledger,rows,decision_ref,*,successor_id=None,
+                                    tenant,roles,actor,now,categories=None):
+        """Explicit disposition of one corrected detection; atomic successor if warranted.
+
+        Historical period only, no automatic alert, closure or follow-up inference.
+        A disposed case remains read-only. A later source revocation flags the
+        decision; it does not reopen or create another historical case.
+        """
+        case=self.cases._timeline(scope,case_id,category,categories,tenant,roles,actor,"case_disposition_reviewer")
+        registry=self.sources._registry(scope,registry_id,tenant,roles,actor,"analyst")
+        case_head=_checkpoint(case_head); registry_head=_checkpoint(registry_head)
+        if type(approval_seq) is not int or not 1<=approval_seq<=case_head[0] or not _token(decision_ref):
+            raise ValueError("invalid disposition references")
+        if successor_id is not None and (not _token(successor_id) or successor_id==case_id):
+            raise ValueError("distinct successor case required")
+        if not isinstance(now,datetime) or now.utcoffset() is None:
+            raise ValueError("aware disposition time required")
+        now=now.astimezone(timezone.utc)
+        if case_head[0]>=MAX_EVENTS:
+            raise ValueError("case event limit")
+        auth=dict(tenant=tenant,roles=roles,actor=actor)
+        with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute("BEGIN IMMEDIATE")
+            self.cases._load(db,case,case_head)
+            self.sources._load(db,registry,registry_head)
+            events=case._events(case_head)
+            self.cases._require_not_disposed(events)
+            source_events=registry._events(registry_head)
+            if source_events and datetime.fromisoformat(source_events[-1]["at"])>now:
+                raise ValueError("disposition predates registry evidence")
+            approval=events[approval_seq-1]
+            if approval["event"]!="evidence_correction_approved" or approval["target_seq"]!=1:
+                raise ValueError("approved corrected detection required")
+            if any(e.get("target_seq")==1 and e["event"] in
+                   ("evidence_revalidated","evidence_revision_required","evidence_correction_approved")
+                   for e in events[approval_seq:]):
+                raise ValueError("correction approval superseded")
+            # Do not supersede a case with outstanding follow-up measurements:
+            # correcting a baseline cannot reconstruct action history.
+            if any(e["event"] in ("implemented","measured","closed") for e in events):
+                raise ValueError("historical action case requires separate disposition policy")
+            target=dict(_links(events))[1]
+            if self._link_issue(registry,registry_head,target,auth) not in ("revoked_source","withdrawn_evidence"):
+                raise ValueError("original detection evidence not revoked or withdrawn")
+            corrected=dict(provenance=approval["correction_provenance"],evidence_digest=approval["corrected_digest"])
+            if self._link_issue(registry,registry_head,corrected,auth):
+                raise ValueError("approved correction evidence no longer valid")
+            excluded={e["actor"] for e in events}
+            # Assignment owner is also excluded even before implementation.
+            excluded.update(e["owner"] for e in events if e["event"]=="assigned" and "owner" in e)
+            for link in (target["provenance"],approval["correction_provenance"]):
+                submitted,reviewed,_=registry._evidence(source_events,link["evidence_id"])
+                source,origin,_=registry._source(source_events,submitted["source_id"])
+                excluded.update(e["actor"] for e in (submitted,reviewed,source,origin) if e)
+            if actor in excluded:
+                raise PermissionError("independent disposition reviewer required")
+            end=date.fromisoformat(approval["assessment_period_end"])
+            result=review_escalation(ledger,rows,scope,end,now.date(),tenant=tenant,roles=roles,categories=case.categories)
+            if result["status"]!="review_only" or result["evidence_digest"]!=approval["corrected_digest"]:
+                raise ValueError("disposition recomputation mismatch")
+            chosen=next(x for x in result["category_results"] if x["category"]==category)
+            c,n=chosen["current_records"],result["current_transactions"]
+            qualifies=category in result["review_candidates"]
+            if (c,n,qualifies)!=(approval["corrected_records"],approval["corrected_transactions"],approval["corrected_qualifies"]):
+                raise ValueError("disposition calculation mismatch")
+            if qualifies!=(successor_id is not None):
+                raise ValueError("successor required only for qualifying correction")
+            approval_head=[approval_seq,case._chain.entries[approval_seq-1]["mac"]]
+            checked_link=dict(approval["correction_provenance"],registry_head=list(registry_head))
+            successor_head=None
+            if qualifies:
+                child=self.cases._timeline(scope,successor_id,category,categories,tenant,roles,actor,"analyst")
+                self.cases._load(db,child,empty_checkpoint())
+                _,entry=self.cases._transition(child,empty_checkpoint(),"open",(ledger,rows,end),tenant,roles,actor,now)
+                event=entry["event"]
+                if event["evidence_digest"]!=approval["corrected_digest"]:
+                    raise ValueError("successor evidence mismatch")
+                event=dict(event,provenance=checked_link,supersedes=dict(case_id=case_id,approval_head=approval_head))
+                child._chain.entries.pop()
+                child._chain.append(event)
+                successor_head=child.checkpoint()
+                child._events(successor_head)
+                self.cases._insert(db,child,child._chain.entries[-1])
+            decision="successor_opened" if qualifies else "corrected_screen_not_qualifying"
+            data=dict(target_seq=1,approval_head=approval_head,decision_ref=decision_ref,
+                      disposition=decision,successor_case_id=successor_id,
+                      successor_opening_head=list(successor_head) if successor_head else None,
+                      correction_provenance=checked_link,corrected_digest=approval["corrected_digest"],
+                      corrected_rate=approval["corrected_rate"],historical_case_frozen=True)
+            if "cycle" in events[-1]:
+                data["cycle"]=events[-1]["cycle"]
+            head=case._append(events,now,actor,"corrected_detection_disposed",events[-1]["state"],**data)
+            case._events(head)
+            self.cases._insert(db,case,case._chain.entries[-1])
+        return dict(status=decision,checkpoint=head,successor_checkpoint=successor_head,
+                    successor_case_id=successor_id,historical_state=events[-1]["state"],
+                    historical_case_frozen=True,auto_action=False)
+
     def impact(self,scope,registry_id,registry_head,inventory,*,tenant,roles,actor):
         """Read-only queue from caller's trusted scoped inventory, not DB discovery.
 
@@ -329,14 +431,43 @@ class LinkedCaseStore:
                         corrected_qualifies=revision["recalculated_qualifies"],
                         status="correction_evidence_invalid" if issue else "correction_approved" if approved else "awaiting_correction_approval",
                         issue=issue,historical_case_blocked=True,requires_new_case_review=True))
+                dispositions=[]
+                for e in events:
+                    if e["event"]!="corrected_detection_disposed":
+                        continue
+                    issue=self._link_issue(registry,registry_head,dict(provenance=e["correction_provenance"],
+                                                                     evidence_digest=e["corrected_digest"]),auth)
+                    sid=e["successor_case_id"]
+                    link_status="not_applicable" if sid is None else "not_in_inventory"
+                    if sid is not None and sid in inventory:
+                        child_category,child_head,child_taxonomy=inventory[sid]
+                        child=self.cases._timeline(scope,sid,child_category,child_taxonomy,tenant,roles,actor,"analyst")
+                        child_head=_checkpoint(child_head)
+                        self.cases._load(db,child,child_head)
+                        child_events=child._events(child_head)
+                        if (not child_events or child_category!=category or child_events[0].get("supersedes")!=
+                            dict(case_id=case_id,approval_head=e["approval_head"]) or
+                            [1,child._chain.entries[0]["mac"]]!=e["successor_opening_head"]):
+                            raise ValueError("successor lineage mismatch")
+                        link_status="verified_opening_link"
+                    dispositions.append(dict(decision=e["disposition"],corrected_rate=e["corrected_rate"],
+                        successor_case_id=sid,link_status=link_status,status="disposition_evidence_invalid" if issue else "recorded",
+                        issue=issue,historical_case_frozen=True))
+                if dispositions:
+                    for correction in corrections:
+                        if correction["target_seq"]==1:
+                            correction["requires_new_case_review"]=dispositions[-1]["status"]!="recorded"
                 state=events[-1]["state"] if events else "not_opened"
                 result.append(dict(case_id=case_id,state=state,evidence_events=len(links),linked_events=sum(bool(e.get("provenance")) for _,e in links),
                                    status="requires_re_review" if issues else "current" if links else "not_opened",
                                    issues=issues,re_review_decisions=[dict(seq=e["target_seq"],decision=e["event"],
                                        recalculated_rate=e["recalculated_rate"],requires_new_assessment=e["requires_new_assessment"])
                                        for e in events if e["event"] in ("evidence_revalidated","evidence_revision_required")],
-                                   corrected_assessments=corrections,auto_reopened=False,auto_action=False))
+                                   corrected_assessments=corrections,dispositions=dispositions,
+                                   supersedes=events[0].get("supersedes") if events else None,
+                                   auto_reopened=False,auto_action=False))
         return dict(synthetic=True,inspected=len(result),requires_re_review=sum(x["status"]=="requires_re_review" for x in result),
                     correction_approved_cases=sum(any(c["status"]=="correction_approved" for c in x["corrected_assessments"]) for x in result),
                     corrections_pending=sum(c["status"]!="correction_approved" for x in result for c in x["corrected_assessments"]),
+                    disposed_cases=sum(bool(x['dispositions']) for x in result),
                     cases=result,inventory_complete=False,auto_action=False)

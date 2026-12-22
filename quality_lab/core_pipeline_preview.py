@@ -221,6 +221,12 @@ def render(st):
         st.write(f"تقييم مصحح مستقل: {corrected['historical_rate']:.2f} ← {corrected['corrected_rate']:.2f} لكل 1000 معاملة")
         if corrected['approved']==1 and corrected['blocked']==1 and not corrected['qualifies']:
             st.write('التقييم المصحح لا يستوفي شروط التصاعد، والحالة السابقة لا تُغلق تلقائياً')
+        qualifying=run_rereview_demo(now.date(),changed=True,disposition="qualifying")
+        nonqualifying=run_rereview_demo(now.date(),changed=True,disposition="nonqualifying")
+        if qualifying['link_status']=='verified_opening_link' and qualifying['new_cases']==1:
+            st.write('التقييم المصحح المستوفي: حالة جديدة واحدة بقرار صريح')
+        if nonqualifying['new_cases']==0 and nonqualifying['historical_frozen']:
+            st.write('التقييم المصحح غير المستوفي: لا حالة جديدة والسجل السابق محفوظ')
         st.caption('تحقق اصطناعي؛ لا إثبات لصحة مصدر خارجي أو مراجعة بشرية فعلية.')
         st.caption('قاعدة مؤقتة للمحاكاة فقط؛ لا تخزين لبيانات المستخدمين.')
     st.caption('بيانات اصطناعية، لا إجراء أو مراجعة بشرية فعلية، ولا استنتاج سببي.')
