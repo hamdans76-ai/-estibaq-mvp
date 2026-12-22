@@ -76,6 +76,11 @@ jobs:
                                   "أدلة اجتازت محاكاة المراجعة: 1 مرشح للمراجعة فقط",
                                   "سحب اعتماد المصدر: يمنع قبول الدليل","مؤهل لمراجعة التصنيف فقط: لا تدريب تلقائي"]:
                       expect(page.get_by_text(message,exact=True)).to_be_visible()
+                  for message in ["سجل المصادر والحالات: استعادة مشتركة من SQLite",
+                                  "الحالات المتأثرة بسحب المصدر: 1 من 2",
+                                  "إعادة المراجعة مطلوبة دون تغيير الحالة التاريخية"]:
+                      expect(page.get_by_text(message,exact=True)).to_be_visible()
+                  print(f'linked provenance impact passed {width}x{height}')
                   print(f'source provenance gate passed {width}x{height}')
                   print(f'case recovery and evidence passed {width}x{height}')
                   print(f'case store roundtrip passed {width}x{height}')

@@ -8,6 +8,7 @@ from quality_lab.core_case_demo import example_timeline, example_repeated_timeli
 from quality_lab.core_case_store_demo import run_persistence_demo
 from quality_lab.core_case_recovery_demo import recovery_demo
 from quality_lab.core_source_demo import run_source_demo
+from quality_lab.core_linked_case_demo import run_linked_demo
 from quality_lab.core_pipeline import run
 from quality_lab.core_knowledge import Document
 
@@ -203,6 +204,12 @@ def render(st):
             st.write('سحب اعتماد المصدر: يمنع قبول الدليل')
         if provenance['learning']=='eligible_for_label_review' and not provenance['training_approved']:
             st.write('مؤهل لمراجعة التصنيف فقط: لا تدريب تلقائي')
+        linked=run_linked_demo(now.date())
+        if linked['restored']:
+            st.write('سجل المصادر والحالات: استعادة مشتركة من SQLite')
+        st.write(f"الحالات المتأثرة بسحب المصدر: {linked['after']} من {linked['inspected']}")
+        if linked['before']==0 and linked['after']==1 and linked['case_states']==['detected','detected']:
+            st.write('إعادة المراجعة مطلوبة دون تغيير الحالة التاريخية')
         st.caption('تحقق اصطناعي؛ لا إثبات لصحة مصدر خارجي أو مراجعة بشرية فعلية.')
         st.caption('قاعدة مؤقتة للمحاكاة فقط؛ لا تخزين لبيانات المستخدمين.')
     st.caption('بيانات اصطناعية، لا إجراء أو مراجعة بشرية فعلية، ولا استنتاج سببي.')

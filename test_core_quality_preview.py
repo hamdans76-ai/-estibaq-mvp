@@ -94,3 +94,14 @@ class QualityPreviewTests(unittest.TestCase):
                       'أدلة اجتازت محاكاة المراجعة: 1 مرشح للمراجعة فقط','سحب اعتماد المصدر: يمنع قبول الدليل',
                       'مؤهل لمراجعة التصنيف فقط: لا تدريب تلقائي'):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
+
+    def test_linked_provenance_preview(self):
+        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        self.assertEqual(len(app.exception),0)
+        self.assertFalse(any('سجل المصادر والحالات: استعادة مشتركة من SQLite' in m.value for m in app.markdown))
+        app.checkbox[0].check().run()
+        self.assertEqual(len(app.exception),0)
+        for label in ('سجل المصادر والحالات: استعادة مشتركة من SQLite',
+                      'الحالات المتأثرة بسحب المصدر: 1 من 2',
+                      'إعادة المراجعة مطلوبة دون تغيير الحالة التاريخية'):
+            self.assertTrue(any(label in m.value for m in app.markdown),label)

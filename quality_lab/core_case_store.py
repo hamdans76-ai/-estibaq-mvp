@@ -97,6 +97,11 @@ class CaseStore:
             (tenant,service,channel,case_id,seq,entry) VALUES (?,?,?,?,?,?)""",
             (*self._identity(case),entry["seq"],json.dumps(entry,allow_nan=False)))
 
+    @staticmethod
+    def _require_linked_path(case,checkpoint,operation):
+        if operation in ("measure","close") and any(e.get("provenance") is not None for e in case._events(checkpoint)):
+            raise ValueError("linked case requires current provenance gate")
+
     def apply(self,scope,case_id,category,checkpoint,operation,*args,
               tenant,roles,actor,now,categories=None):
         case,checkpoint=self._authorized_operation(scope,case_id,category,checkpoint,operation,tenant,roles,actor,categories)
@@ -105,6 +110,7 @@ class CaseStore:
             # A concurrent/stale caller cannot overwrite a committed event.
             db.execute("BEGIN IMMEDIATE")
             self._load(db,case,checkpoint)
+            self._require_linked_path(case,checkpoint,operation)
             new_head,entry=self._transition(case,checkpoint,operation,args,tenant,roles,actor,now)
             self._insert(db,case,entry)
         # Return only after SQLite commits. The trusted caller must durably
@@ -125,6 +131,7 @@ class CaseStore:
         case,checkpoint=self._authorized_operation(scope,case_id,category,checkpoint,operation,tenant,roles,actor,categories)
         with closing(sqlite3.connect(self.path)) as db:
             self._load(db,case,checkpoint)
+            self._require_linked_path(case,checkpoint,operation)
             new_head,entry=self._transition(case,checkpoint,operation,args,tenant,roles,actor,now)
         body=dict(schema="case-prepared-v1",scope=list(self._identity(case)),category=category,
             taxonomy=sorted(case.categories),operation=operation,base=list(checkpoint),
