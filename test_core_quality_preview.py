@@ -82,3 +82,15 @@ class QualityPreviewTests(unittest.TestCase):
         self.assertEqual(len(app.exception),0)
         for label in ('استعادة بعد انقطاع التأكيد: دون تكرار الحدث','بصمة بيانات القياس: مرتبطة بالسجل'):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
+
+    def test_source_provenance_preview(self):
+        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        self.assertEqual(len(app.exception),0)
+        self.assertFalse(any('ادعاء غير متحقق: لا يعتمد كدليل' in m.value for m in app.markdown))
+        app.checkbox[0].check().run()
+        self.assertEqual(len(app.exception),0)
+        for label in ('ادعاء غير متحقق: لا يعتمد كدليل','التحقق من المنشأ لا يثبت صحة الادعاء',
+                      'مصدر بانتظار مراجعة المحتوى: الفرز الموثق محظور',
+                      'أدلة اجتازت محاكاة المراجعة: 1 مرشح للمراجعة فقط','سحب اعتماد المصدر: يمنع قبول الدليل',
+                      'مؤهل لمراجعة التصنيف فقط: لا تدريب تلقائي'):
+            self.assertTrue(any(label in m.value for m in app.markdown),label)

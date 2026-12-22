@@ -71,6 +71,12 @@ jobs:
                   expect(page.get_by_text("بعد الاستعادة: 2 إجراء مقاس، 9 حدثًا محفوظًا",exact=True)).to_be_visible()
                   expect(page.get_by_text("استعادة بعد انقطاع التأكيد: دون تكرار الحدث",exact=True)).to_be_visible()
                   expect(page.get_by_text("بصمة بيانات القياس: مرتبطة بالسجل",exact=True)).to_be_visible()
+                  for message in ["ادعاء غير متحقق: لا يعتمد كدليل","التحقق من المنشأ لا يثبت صحة الادعاء",
+                                  "مصدر بانتظار مراجعة المحتوى: الفرز الموثق محظور",
+                                  "أدلة اجتازت محاكاة المراجعة: 1 مرشح للمراجعة فقط",
+                                  "سحب اعتماد المصدر: يمنع قبول الدليل","مؤهل لمراجعة التصنيف فقط: لا تدريب تلقائي"]:
+                      expect(page.get_by_text(message,exact=True)).to_be_visible()
+                  print(f'source provenance gate passed {width}x{height}')
                   print(f'case recovery and evidence passed {width}x{height}')
                   print(f'case store roundtrip passed {width}x{height}')
                   print(f'repeated case lifecycle passed {width}x{height}')

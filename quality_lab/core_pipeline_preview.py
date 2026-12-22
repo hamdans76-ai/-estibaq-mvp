@@ -7,6 +7,7 @@ from quality_lab.core_alert_demo import run_example
 from quality_lab.core_case_demo import example_timeline, example_repeated_timeline
 from quality_lab.core_case_store_demo import run_persistence_demo
 from quality_lab.core_case_recovery_demo import recovery_demo
+from quality_lab.core_source_demo import run_source_demo
 from quality_lab.core_pipeline import run
 from quality_lab.core_knowledge import Document
 
@@ -188,6 +189,21 @@ def render(st):
             st.write('استعادة بعد انقطاع التأكيد: دون تكرار الحدث')
         if recovery['evidence_bound']:
             st.write('بصمة بيانات القياس: مرتبطة بالسجل')
+        st.markdown('#### تحقق مصادر الأدلة')
+        provenance=run_source_demo(now.date())
+        if provenance['claim']=='unattested_origin':
+            st.write('ادعاء غير متحقق: لا يعتمد كدليل')
+        if provenance['identity_only']=='origin_attested_only':
+            st.write('التحقق من المنشأ لا يثبت صحة الادعاء')
+        if provenance['pending']=='blocked_source_review':
+            st.write('مصدر بانتظار مراجعة المحتوى: الفرز الموثق محظور')
+        if provenance['approved']=='review_only':
+            st.write(f"أدلة اجتازت محاكاة المراجعة: {provenance['candidates']} مرشح للمراجعة فقط")
+        if provenance['revoked']=='blocked_source_review':
+            st.write('سحب اعتماد المصدر: يمنع قبول الدليل')
+        if provenance['learning']=='eligible_for_label_review' and not provenance['training_approved']:
+            st.write('مؤهل لمراجعة التصنيف فقط: لا تدريب تلقائي')
+        st.caption('تحقق اصطناعي؛ لا إثبات لصحة مصدر خارجي أو مراجعة بشرية فعلية.')
         st.caption('قاعدة مؤقتة للمحاكاة فقط؛ لا تخزين لبيانات المستخدمين.')
     st.caption('بيانات اصطناعية، لا إجراء أو مراجعة بشرية فعلية، ولا استنتاج سببي.')
     st.caption('التعلم: بانتظار بيانات مراجعة مستقلة')
