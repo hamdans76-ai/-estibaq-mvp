@@ -1,0 +1,20 @@
+name: Qeu evidence guard isolated tests
+on:
+  push:
+    branches: ['feature/qeu-evidence-guard']
+permissions:
+  contents: read
+jobs:
+  qeu-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest -v test_qeu_monitoring test_alert_false_positive test_qeu_verified_alerts test_qeu_verified_apptest
+      - run: python -m py_compile qeu_monitoring.py qeu_verified_alerts.py
