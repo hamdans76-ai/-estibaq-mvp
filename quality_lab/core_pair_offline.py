@@ -16,6 +16,8 @@ FILES = frozenset({"config.json", "tokenizer.json", "tokenizer_config.json",
                    "model.safetensors"})
 WEIGHT_BYTES = 2271064456
 DIMENSIONS = 1024
+# Recorded from the verified pinned-revision CI fetch 51294615279.
+SNAPSHOT_SHA256 = "883e7952b66cb76e41c8df8151376d305df45bed60cd5e124baa57d062a5539b"
 MAX_SUPPORT_BYTES = 32_000_000
 
 def snapshot_info(directory):
@@ -37,9 +39,12 @@ def snapshot_info(directory):
             raise ValueError("unexpected model weight SHA256")
         files[name]={"bytes":size,"sha256":sha}
     serialized=json.dumps({"revision":MODEL_REVISION,"files":files},sort_keys=True,separators=(",",":"))
+    snapshot_sha=hashlib.sha256(serialized.encode()).hexdigest()
+    if snapshot_sha!=SNAPSHOT_SHA256:
+        raise ValueError("unexpected complete model snapshot SHA256")
     return {"revision":MODEL_REVISION,"weight_bytes":WEIGHT_BYTES,
             "weights_sha256":WEIGHTS_SHA256,
-            "snapshot_sha256":hashlib.sha256(serialized.encode()).hexdigest(),"files":files}
+            "snapshot_sha256":snapshot_sha,"files":files}
 
 def require_offline_interfaces():
     # Linux reflects the process network namespace. This alone is not a
@@ -57,9 +62,14 @@ def _encoder(directory):
                       HF_HUB_DISABLE_TELEMETRY="1", TORCH_FORCE_WEIGHTS_ONLY_LOAD="1")
     import torch
     from transformers import AutoModel, AutoTokenizer
-    tok=AutoTokenizer.from_pretrained(str(directory),local_files_only=True,trust_remote_code=False)
-    model=AutoModel.from_pretrained(str(directory),local_files_only=True,trust_remote_code=False,
-                                   weights_only=True,use_safetensors=True).eval()
+    # Explicit immutable revision as well as local snapshot byte verification.
+    tok=AutoTokenizer.from_pretrained(str(directory),
+        revision="694b61558aea4ae2512ed8d0e189d5cf8adc2259",
+        local_files_only=True,trust_remote_code=False)
+    model=AutoModel.from_pretrained(str(directory),
+        revision="694b61558aea4ae2512ed8d0e189d5cf8adc2259",
+        local_files_only=True,trust_remote_code=False,
+        weights_only=True,use_safetensors=True).eval()
     if model.config.hidden_size!=DIMENSIONS:
         raise ValueError("unexpected embedding dimension")
     def encode(texts):

@@ -35,6 +35,13 @@ class OfflinePairTests(unittest.TestCase):
         ctx=patch("quality_lab.core_pair_holdout.WEIGHTS_SHA256",offline.WEIGHTS_SHA256)
         ctx.start()
         self.addCleanup(ctx.stop)
+        files={p.name:{"bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()}
+               for p in self.model.iterdir()}
+        digest=hashlib.sha256(json.dumps({"revision":offline.MODEL_REVISION,"files":files},
+            sort_keys=True,separators=(",",":")).encode()).hexdigest()
+        ctx=patch.object(offline,"SNAPSHOT_SHA256",digest)
+        ctx.start()
+        self.addCleanup(ctx.stop)
         self.info=offline.snapshot_info(self.model)
         ctx=patch.object(offline,"require_offline_interfaces")
         ctx.start()
@@ -46,7 +53,7 @@ class OfflinePairTests(unittest.TestCase):
         return values
     def test_snapshot_changes_support_digest(self):
         (self.model/"tokenizer.json").write_bytes(b"modified")
-        self.assertNotEqual(offline.snapshot_info(self.model)["snapshot_sha256"],self.info["snapshot_sha256"])
+        with self.assertRaises(ValueError): offline.snapshot_info(self.model)
         with patch.object(offline,"_encoder") as loader, self.assertRaises(ValueError):
             offline.run(self.root,self.model,**self.args())
         loader.assert_not_called()

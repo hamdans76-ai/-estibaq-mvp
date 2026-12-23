@@ -13,7 +13,7 @@ Use on a private POSIX machine, not in GitHub Actions. Only independently human-
 
 ## Local BGE-M3 evaluation after finalization
 Only independently authored synthetic records allowed. On a separate trusted preparation machine obtain the exact six model files from BAAI/bge-m3 revision 694b61558aea4ae2512ed8d0e189d5cf8adc2259: config.json, tokenizer.json, tokenizer_config.json, special_tokens_map.json, sentencepiece.bpe.model and model.safetensors. Copy regular files (not HF cache symlinks) into a private otherwise-empty directory outside Git. Verify origin and make assets immutable to other processes. No executable model files or pickle.
-Run `python -m quality_lab.core_pair_offline inspect-model /private/bge`. It checks the weight size and known SHA256 and hashes all six files. Independently retain snapshot_sha256 with model revision after provenance verification. A locally computed support-file digest does not independently prove its origin.
+Run `python -m quality_lab.core_pair_offline inspect-model /private/bge`. It checks the weight size and known SHA256 and requires the complete six-file snapshot SHA256 883e7952b66cb76e41c8df8151376d305df45bed60cd5e124baa57d062a5539b, recorded from the pinned-revision CI fetch 51294615279. Independently retain snapshot_sha256 with model revision after provenance verification. A locally computed support-file digest does not independently prove its origin.
 Install the preapproved torch/transformers/sentencepiece runtime before isolating the machine. In a Linux network namespace with only loopback (and without shared IPC sockets, credentials or external storage), run:
 
 ```
