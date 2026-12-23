@@ -1,0 +1,126 @@
+{
+  "python": "3.12.16",
+  "platform": "Linux",
+  "synthetic": true,
+  "cases": [
+    {
+      "case": "agree",
+      "input_rows": 5,
+      "provider_reads": 1,
+      "legacy_known_groups": 1,
+      "legacy_unmapped_groups": 0,
+      "text_groups": 1,
+      "comparison_status": "review_only",
+      "relationships": [
+        "same_count_and_tier"
+      ],
+      "exact_view_restoration": true,
+      "production_changed": false,
+      "audit_events": 3
+    },
+    {
+      "case": "legacy_only",
+      "input_rows": 5,
+      "provider_reads": 1,
+      "legacy_known_groups": 1,
+      "legacy_unmapped_groups": 0,
+      "text_groups": 0,
+      "comparison_status": "review_only",
+      "relationships": [
+        "legacy_only"
+      ],
+      "exact_view_restoration": true,
+      "production_changed": false,
+      "audit_events": 3
+    },
+    {
+      "case": "text_only",
+      "input_rows": 5,
+      "provider_reads": 1,
+      "legacy_known_groups": 0,
+      "legacy_unmapped_groups": 0,
+      "text_groups": 1,
+      "comparison_status": "review_only",
+      "relationships": [
+        "text_only"
+      ],
+      "exact_view_restoration": true,
+      "production_changed": false,
+      "audit_events": 3
+    },
+    {
+      "case": "different_count",
+      "input_rows": 5,
+      "provider_reads": 1,
+      "legacy_known_groups": 1,
+      "legacy_unmapped_groups": 0,
+      "text_groups": 1,
+      "comparison_status": "review_only",
+      "relationships": [
+        "different_count_or_tier"
+      ],
+      "exact_view_restoration": true,
+      "production_changed": false,
+      "audit_events": 3
+    },
+    {
+      "case": "unmapped_category",
+      "input_rows": 5,
+      "provider_reads": 1,
+      "legacy_known_groups": 0,
+      "legacy_unmapped_groups": 1,
+      "text_groups": 1,
+      "comparison_status": "review_only",
+      "relationships": [
+        "text_only"
+      ],
+      "exact_view_restoration": true,
+      "production_changed": false,
+      "audit_events": 3
+    },
+    {
+      "case": "neither",
+      "input_rows": 5,
+      "provider_reads": 1,
+      "legacy_known_groups": 0,
+      "legacy_unmapped_groups": 0,
+      "text_groups": 0,
+      "comparison_status": "review_only",
+      "relationships": [],
+      "exact_view_restoration": true,
+      "production_changed": false,
+      "audit_events": 3
+    },
+    {
+      "case": "conflict",
+      "input_rows": 6,
+      "provider_reads": 1,
+      "legacy_known_groups": 1,
+      "legacy_unmapped_groups": 0,
+      "text_groups": null,
+      "comparison_status": "not_comparable",
+      "relationships": null,
+      "exact_view_restoration": true,
+      "production_changed": false,
+      "audit_events": 3
+    },
+    {
+      "case": "unconfirmed",
+      "input_rows": 5,
+      "provider_reads": 1,
+      "legacy_known_groups": 1,
+      "legacy_unmapped_groups": 0,
+      "text_groups": 0,
+      "comparison_status": "review_only",
+      "relationships": [
+        "legacy_only"
+      ],
+      "exact_view_restoration": true,
+      "production_changed": false,
+      "audit_events": 3
+    }
+  ],
+  "production_main_called": false,
+  "accuracy_established": false,
+  "external_calls": 0
+}

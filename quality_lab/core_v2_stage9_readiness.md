@@ -136,3 +136,12 @@ New [bounded pilot coordinator](core_v2_coordinator_report.md) addresses shared-
 - [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51334932573/job/158591303612): static no findings, dependency audit failed on Pillow 13.0.0 CVE-2026-137940. No suppression. Historical exact-candidate result, not new scoped-feed evidence.
 
 New [exact-scope pipeline feed](core_v2_scoped_pipeline_report.md) closes demonstrated response-count leakage in the opt-in synthetic path. Direct old engine/API remain unchanged. No timing/production isolation or new BGE accuracy claim; real IAM, protected provider, data governance, external sample, dependency and release gates remain.
+
+
+## Verified scoped-feed candidate (564f922b51d6ade60d7c6e55e299931d1265f61e)
+- [837 regression executions in 17.631 s, OK](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51336664670/job/158597201341).
+- [Chromium desktop/mobile Stage H pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51336664611/job/158597200995).
+- [Isolated PostgreSQL RLS pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51336664817/job/158597202628).
+- [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51336664795/job/158597201770): static no findings, dependency audit failed on Pillow 13.0.0 CVE-2026-137940. No suppression. Historical exact-candidate evidence only.
+
+New [engine transition/rollback-view review](core_v2_engine_transition_ar.md) demonstrates semantic differences using one authorized lab snapshot and notes the actual main per-record contract differs from both lab group policies. No production deployment comparison or replacement approval; the external pair, security, field, IAM, functional-parity and explicit user decision gates remain.
