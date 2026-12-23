@@ -112,3 +112,7 @@ Reuse membership resolver and evaluate_pilot through explicit trusted registry a
 
 ## Stage H continuation: durable synthetic pilot journal
 Add a local bounded SQLite store for trusted fictional registry/membership/grant snapshots and pseudonymous access events using existing AuditChain, domain-separated store keys, external trusted checkpoint, writer-transaction serialization of revocation and authorized aggregate read, fail-closed stale/tamper/truncation/wrong-key detection and actual subprocess interruption tests. Config and access journal are synthetic only; audit attempts roll back on precommit crash, lost postcommit external head remains blocked. No real credential system, production, field data or automatic checkpoint adoption. See core_v2_stage8_report.md.
+
+
+## Stage H continuation: recoverable external checkpoint handoff
+Add optional signed exact base/next intent retained by trusted sink before SQLite commit; local fsynced non-clobber pending file and independently initialized trusted head, exact committed/not-committed recovery without provider replay or result redelivery, durable checkpoint before cleanup, fail closed on divergence, corruption, missing head or wrong key/store. Test actual subprocess exits on both sides of commit. Prototype only; protected external store and production operator/auth remain outside scope. Begin provisional Stage 9 evidence register while accreditation gates remain open.

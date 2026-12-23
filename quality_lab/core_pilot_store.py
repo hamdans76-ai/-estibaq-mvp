@@ -43,6 +43,12 @@ class PilotRun:
     checkpoint: tuple
 
 
+@dataclass(frozen=True)
+class HandoffRecovery:
+    status: str
+    checkpoint: tuple
+
+
 def empty_checkpoint():
     return (0,"0"*64)
 
@@ -141,8 +147,9 @@ class PilotStore:
 
     One independent key/id per logical journal; no automatic trust of DB head.
     Configuration API is a trusted admin adapter, not real identity verification.
-    A request that is interrupted before commit leaves neither result nor audit;
-    interrupted external checkpoint handoff fails closed and requires review.
+    A request interrupted before commit leaves neither result nor audit.
+    Optional independently retained signed intent permits exact head recovery;
+    without it a lost external checkpoint fails closed.
     """
     def __init__(self,path,key,store_id):
         if not isinstance(key,bytes) or len(key)<32 or not _fictional(store_id,"demo-"):
@@ -150,6 +157,7 @@ class PilotStore:
         self.path=path
         self._chain_key=hmac.new(key,b"pilot-journal-v1\x00"+store_id.encode(),hashlib.sha256).digest()
         self._audit_key=hmac.new(key,b"pilot-audit-v1\x00"+store_id.encode(),hashlib.sha256).digest()
+        self._handoff_key=hmac.new(key,b"pilot-handoff-v1\x00"+store_id.encode(),hashlib.sha256).digest()
         with closing(sqlite3.connect(path,timeout=5)) as db, db:
             db.execute("""CREATE TABLE IF NOT EXISTS pilot_events_v1 (
                 seq INTEGER PRIMARY KEY CHECK(seq>0), entry TEXT NOT NULL)""")
@@ -202,25 +210,105 @@ class PilotStore:
         except (ValueError,TypeError,sqlite3.DatabaseError):
             return False
 
-    def configure(self,checkpoint,config,*,roles):
+    def _handoff_mac(self,body):
+        return hmac.new(self._handoff_key,_canonical(body).encode(),hashlib.sha256).hexdigest()
+
+    def _stage_handoff(self,sink,base,head,operation):
+        if sink is None:
+            return
+        body=dict(version="pilot-handoff-v1",base=list(base),next=list(head),operation=operation)
+        sink(dict(body=body,mac=self._handoff_mac(body)))
+
+    def _verify_ticket(self,ticket):
+        try:
+            if not isinstance(ticket,dict) or set(ticket)!={"body","mac"} or not _hex(ticket["mac"]):
+                raise ValueError()
+            raw=_canonical(ticket)
+            if len(raw.encode())>4096:
+                raise ValueError()
+            # Canonical snapshot prevents mutable caller data changing mid-recovery.
+            t=json.loads(raw)
+            b=t["body"]
+            if type(b) is not dict or set(b)!={"version","base","next","operation"}:
+                raise ValueError()
+            if b["version"]!="pilot-handoff-v1" or b["operation"] not in {"configure","run"}:
+                raise ValueError()
+            if type(b["base"]) is not list or type(b["next"]) is not list:
+                raise ValueError()
+            base,next_head=_head(tuple(b["base"])),_head(tuple(b["next"]))
+            length=next_head[0]-base[0]
+            if length not in ({"configure":{1},"run":{2,3}}[b["operation"]]):
+                raise ValueError()
+            if not hmac.compare_digest(t["mac"],self._handoff_mac(b)):
+                raise ValueError()
+            return base,next_head,b["operation"]
+        except (ValueError,TypeError,KeyError,AttributeError,RecursionError):
+            raise ValueError("invalid pilot handoff ticket") from None
+
+    def recover_handoff(self,checkpoint,ticket):
+        """Confirm exact externally prepared head, or confirm no commit.
+
+        No source read, replay, registry change, result return, or trust of
+        arbitrary DB head. Only a trusted prior/intended checkpoint is accepted.
+        Caller is responsible for durable checkpoint handoff and serialization.
+        """
+        checkpoint=_head(checkpoint)
+        base,next_head,operation=self._verify_ticket(ticket)
+        if checkpoint not in (base,next_head):
+            raise ValueError("handoff does not match trusted checkpoint")
+        with closing(sqlite3.connect(self.path,timeout=5)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            if checkpoint==base:
+                try:
+                    self._load(db,base)
+                except ValueError:
+                    pass
+                else:
+                    return HandoffRecovery("not_committed",base)
+            try:
+                chain,_=self._load(db,next_head)
+                prefix=(base[0],chain.entries[base[0]-1]["mac"]) if base[0] else empty_checkpoint()
+                if prefix!=base:
+                    raise ValueError()
+                suffix=[e["event"] for e in chain.entries[base[0]:]]
+                if operation=="configure":
+                    if len(suffix)!=1 or suffix[0]["kind"]!="config":
+                        raise ValueError()
+                else:
+                    if any(e["kind"]!="access" for e in suffix):
+                        raise ValueError()
+                    outcomes=[e["data"]["outcome"] for e in suffix]
+                    if outcomes not in (["attempt","denied"],["attempt","error"],
+                                        ["attempt","authorized","completed"],
+                                        ["attempt","authorized","error"]):
+                        raise ValueError()
+            except (ValueError,KeyError,TypeError,IndexError):
+                raise ValueError("pilot handoff divergence") from None
+            return HandoffRecovery("committed",next_head)
+
+    def configure(self,checkpoint,config,*,roles,handoff_sink=None):
         """Trusted synthetic admin replaces complete authorization snapshot."""
         if not isinstance(roles,(set,frozenset)) or "pilot_admin" not in roles:
             raise PermissionError("pilot admin required")
+        if handoff_sink is not None and not callable(handoff_sink):
+            raise ValueError("invalid trusted handoff sink")
         data=_encode(config)
         with closing(sqlite3.connect(self.path,timeout=5)) as db, db:
             db.execute("BEGIN IMMEDIATE")
             chain,_=self._load(db,checkpoint)
             self._append(db,chain,{"kind":"config","data":data})
             head=chain.checkpoint()
+            self._stage_handoff(handoff_sink,checkpoint,head,"configure")
         return head
 
-    def run(self,checkpoint,principal,pilot_id,now,*,read_aggregates):
+    def run(self,checkpoint,principal,pilot_id,now,*,read_aggregates,handoff_sink=None):
         """Commit access outcome and audit together; return result only after commit.
 
         The trusted provider must be short-running, read-only and offline.
         SQLite writer lock serializes config/revocation against entire request.
         """
-        if not _aware(now) or not callable(read_aggregates):
+        if (not _aware(now) or not callable(read_aggregates)
+                or (handoff_sink is not None and not callable(handoff_sink))):
             raise ValueError("invalid trusted request")
         with closing(sqlite3.connect(self.path,timeout=5)) as db, db:
             db.execute("BEGIN IMMEDIATE")
@@ -240,4 +328,5 @@ class PilotStore:
             except RuntimeError:
                 outcome,result="error",None
             head=chain.checkpoint()
+            self._stage_handoff(handoff_sink,checkpoint,head,"run")
         return PilotRun(outcome,result,head)
