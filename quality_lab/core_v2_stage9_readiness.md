@@ -100,3 +100,12 @@ Remaining gates (not another synthetic development cycle): check exact implement
 - [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51321452621/job/158545447352): static no findings, dependency audit failed on Pillow 13.0.0 CVE-2026-137940. This is historical, not evidence for the new text-risk commit. The independent human pair gate remains open.
 
 User requested parallel substantive engineering while external gates remain open. New text-driven risk review closes identified structured-metadata dependency without changing legacy path; see [core_v2_text_risk_report.md](core_v2_text_risk_report.md). No production or release approval.
+
+
+## Verified text-driven risk candidate (5c534272ea32ec47511195f695b81b9c978fa8da)
+- [786 regression executions in 13.000 s, OK](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51323448838/job/158552235624).
+- [Chromium desktop/mobile pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51323448881/job/158552236751).
+- [Isolated PostgreSQL RLS pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51323448551/job/158552235841).
+- [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51323448598/job/158552235632): static no findings; dependency audit failed on Pillow 13.0.0 CVE-2026-137940. No suppression. This is historical exact-candidate evidence, not the new monitor commit.
+
+New opt-in model monitoring and guarded learning: [core_v2_model_monitor_report.md](core_v2_model_monitor_report.md). Actual review gates still open; user requested reminders before, during and after formal review about core_text_risk integration/replacement. No automatic replacement or production change.
