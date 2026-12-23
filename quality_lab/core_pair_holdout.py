@@ -11,7 +11,7 @@ import json
 from quality_lab.core_duplicate_review import RULES, REVIEW_FLOOR, canonical
 from quality_lab.core_dialect_issue import decision_v2
 from quality_lab.core_dialect_v3 import decision_v3
-from quality_lab.core_similarity_eval import Pair, evaluate_pairs
+from quality_lab.core_similarity_eval import Pair, evaluate_pairs, DIAGNOSTIC_THRESHOLD
 
 PARTITIONS = frozenset({"training", "development", "prior_evaluation"})
 RELATIONS = frozenset({"same_issue", "different_issue", "uncertain"})
@@ -273,9 +273,25 @@ def evaluate(batch, pinned, gold, pinned_gold, encoder, *, evaluator, model_revi
         decisions = [(labels[p.case_id].relation,decide(p.left,p.right,score["score"])["decision"])
                      for p,score in zip(pairs,scores)]
         variants[name] = _aggregate(decisions)
+    def lexical(left,right):
+        a,b=set(canonical(left).split()),set(canonical(right).split())
+        return len(a&b)/len(a|b) if a|b else 0.0
+    data = [(labels[p.case_id].relation,lexical(p.left,p.right),score["score"])
+            for p,score in zip(pairs,scores)]
+    baselines = {}
+    for name, scoring in (
+        ("lexical",lambda l,d:l),
+        ("dense",lambda l,d:d),
+        ("hybrid",lambda l,d:.5*l+.5*max(0.0,d)),
+    ):
+        baselines[name] = _aggregate([
+            (label,"review_candidate" if scoring(l,d)>=DIAGNOSTIC_THRESHOLD else "not_candidate")
+            for label,l,d in data
+        ])
     return dict(status="synthetic_only_review_metadata_not_independent_proof", n=len(pairs),
                 label_counts=counts, source_count=len({c.source_ref for c in batch.cases}),
                 exact_reviewer_agreement=gold.agreement_count/len(pairs),
                 pilot_size_met=counts["same_issue"]>=100 and counts["different_issue"]+counts["uncertain"]>=100,
                 floor=REVIEW_FLOOR, model_revision=model_revision, model_weights_attested=True,
-                no_auto_merge=True, no_auto_alert=True, **variants)
+                baseline_threshold=DIAGNOSTIC_THRESHOLD, hybrid_dense_weight=.5,
+                baselines=baselines, no_auto_merge=True, no_auto_alert=True, **variants)

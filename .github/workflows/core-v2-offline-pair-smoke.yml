@@ -1,0 +1,51 @@
+name: Estibaq V2 offline pair smoke
+on:
+  push:
+    branches: [feature/estibaq-ai-core-v2]
+    paths: ['.github/workflows/core-v2-offline-pair-smoke.yml', 'quality_lab/core_pair_offline.py', 'quality_lab/core_pair_offline_smoke.py']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      TORCH_FORCE_WEIGHTS_ONLY_LOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install transformers==4.56.2 sentencepiece
+      - name: Fetch only pinned model files before isolation (no review data)
+        run: |
+          python - <<'PY'
+          import os, shutil, tempfile, json
+          from pathlib import Path
+          from huggingface_hub import snapshot_download
+          from quality_lab.core_pair_offline import FILES, MODEL_REVISION, snapshot_info
+          root=Path(tempfile.mkdtemp(prefix="estibaq-bge-"))
+          snapshot=Path(snapshot_download("BAAI/bge-m3",revision=MODEL_REVISION,allow_patterns=sorted(FILES)))
+          for name in FILES:
+              dest=root/name
+              shutil.copyfile(snapshot/name,dest)
+              dest.chmod(0o600)
+          info=snapshot_info(root)
+          print(json.dumps(info,sort_keys=True))
+          with open(os.environ["GITHUB_ENV"],"a") as f:
+              f.write(f"BGE_PRIVATE_DIR={root}\nBGE_SNAPSHOT_SHA={info['snapshot_sha256']}\n")
+          PY
+      - name: Run fabricated pair integration with network namespace and dropped privileges
+        run: |
+          sudo unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups \
+            "$(command -v python)" -m quality_lab.core_pair_offline_smoke "$BGE_PRIVATE_DIR" "$BGE_SNAPSHOT_SHA"
+      - name: Delete temporary model copy
+        if: always()
+        run: |
+          if [ -n "${BGE_PRIVATE_DIR:-}" ] && [[ "$BGE_PRIVATE_DIR" == /tmp/estibaq-bge-* ]]; then
+            rm -r -- "$BGE_PRIVATE_DIR"
+          fi

@@ -155,6 +155,10 @@ class PairHoldoutTests(unittest.TestCase):
         self.assertEqual(result["v3"]["fp"],0)
         self.assertEqual(sum(result["v3"][k] for k in ("tp","tn","fp","fn")),2)
         self.assertEqual(result["source_count"],2)
+        for metrics in result["baselines"].values():
+            self.assertEqual(metrics["uncertain_count"],1)
+            self.assertEqual(sum(metrics[k] for k in ("tp","tn","fp","fn")),2)
+        self.assertEqual(result["baselines"]["dense"]["uncertain_flags"],1)
 
     def test_model_gold_and_evaluator_gates_before_encoder(self):
         b=self.freeze()
