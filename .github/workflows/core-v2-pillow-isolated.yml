@@ -1,0 +1,69 @@
+name: Estibaq isolated official Pillow correction compatibility
+on:
+  push:
+    branches: [lab/pillow-cve-2026-137940-upstream]
+    paths: ['.github/workflows/core-v2-pillow-isolated.yml', 'quality_lab/core_v2_pillow_isolated.md']
+permissions:
+  contents: read
+jobs:
+  upstream-source-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ADMIN_PASSWORD: isolated-test-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: estibaq
+      - uses: actions/checkout@v4
+        with:
+          repository: python-pillow/Pillow
+          ref: f1d7ae17507a9131ee5f7599dd045a6ef4d40e08
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify exact upstream source and unchanged release lock
+        run: |
+          test "$(git -C upstream rev-parse HEAD)" = "f1d7ae17507a9131ee5f7599dd045a6ef4d40e08"
+          git -C upstream show -s --format='%H %s'
+          grep -i '^pillow==' estibaq/quality_lab/requirements-core-v2-lock.txt
+      - name: Install isolated native build prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential libjpeg-dev zlib1g-dev libtiff-dev libfreetype6-dev libwebp-dev
+      - name: Build and install unmodified pinned upstream source
+        run: |
+          python -m venv /tmp/estibaq-pillow-runtime
+          source /tmp/estibaq-pillow-runtime/bin/activate
+          python -m pip install -r estibaq/quality_lab/requirements-core-v2-lock.txt
+          python -m pip wheel --no-deps --wheel-dir /tmp/pillow-wheel ./upstream
+          sha256sum /tmp/pillow-wheel/*.whl
+          python -m pip install --no-deps --force-reinstall /tmp/pillow-wheel/*.whl
+          python -m pip check
+          python -c 'import PIL; print("PILLOW_UPSTREAM_BUILD", PIL.__version__); assert PIL.__version__ == "13.1.0.dev0"'
+          python -m pip list --format=freeze > /tmp/estibaq-pillow-runtime-resolved.txt
+          cat /tmp/estibaq-pillow-runtime-resolved.txt
+      - name: Run upstream ImageMath regression tests on corrected runtime
+        run: |
+          source /tmp/estibaq-pillow-runtime/bin/activate
+          python -m pip install pytest
+          python -m pytest -q upstream/Tests/test_imagemath_lambda_eval.py
+      - name: Run entire current Estibaq suite on corrected runtime
+        working-directory: estibaq
+        run: |
+          source /tmp/estibaq-pillow-runtime/bin/activate
+          python -m unittest discover -v
+          python -m compileall -q quality_lab
+          python -m quality_lab.core_challenge_eval
+      - name: Audit exact resolved runtime without suppression
+        if: always()
+        run: |
+          test -s /tmp/estibaq-pillow-runtime-resolved.txt
+          python -m pip install pip-audit==2.10.1
+          pip-audit -r /tmp/estibaq-pillow-runtime-resolved.txt --no-deps --disable-pip
+      - name: Release restriction
+        if: always()
+        run: echo "Experimental prerelease compatibility only. No stable release, production approval, or override of the standard dependency gate."
