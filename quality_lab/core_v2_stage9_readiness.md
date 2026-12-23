@@ -181,3 +181,12 @@ Corrective commit adjusts only functional preview test timeout (3 to 10 seconds 
 - [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51344697180/job/158624629504): zero static findings, dependency audit failed (one reported Pillow 13.0.0 CVE-2026-137940).
 
 Normalized actual GitHub capture [cdba2d75.json](release_evidence/cdba2d75.json), canonical SHA-256 fbcaae1e785c624004bf0abeb5271ed547ef8a7eb121ce6dfff00aaf9110e0da. Historical exact-candidate only. New v2 schema includes separate `urgency` claim (null in this capture); v1 historical schema remains readable, always blocked on absent urgency. Arithmetic and provenance metadata checks cannot authenticate humans or real inference. Four technical gates passed, dependency blocked; separate independent BGE pairs, individual urgency cases, full legacy parity/rollback and existing external release gates blocked. 10 new and 46 targeted local tests passed; no new model measurement or release decision. Next candidate requires own full CI.
+
+
+## Verified candidate fdb869ec885deadd578f8e3958750a81a8a58aae
+- [886 regression tests in 14.936 s; OK](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51346391305/job/158630429943) including all 10 new release gate tests.
+- [Stage H Chromium desktop/mobile pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51346391288/job/158630429781).
+- [Isolated PostgreSQL RLS pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51346391287/job/158630430318).
+- [Security](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51346391361/job/158630430030): static no findings; dependency audit failed on Pillow 13.0.0 CVE-2026-137940. Historical exact-candidate evidence only.
+
+New [private contract comparison](review_templates/contract/README.md) verifies input/versions/pins and shape for all eight fields and separates warning suppression from missing/invalid outputs; 10 new and 125 targeted local tests passed. Only fabricated fixture outputs were used, no actual GPT or candidate production-model capture. Literal equality is not accuracy and does not certify privacy, safe rollback or integration. `engine_contract_parity` stays blocked pending independent actual evidence, external review and separate authorization. No production changes, external sample credit or paid usage. Exact new candidate CI still required.
