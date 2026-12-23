@@ -91,3 +91,12 @@ Added cross-module integration tests in `test_core_release_integration.py`. Resu
 - Learning: actual TF-IDF character n-grams + logistic regression training on three invented rows and separate three invented holdout rows, not independent human-reviewed data. Constant-neutral fixture baseline macro-F1=0.1666667, negative recall=0; candidate macro-F1=1, negative recall=1 on tiny fixture, no generalization or field claim. Archive model checksum verified, active version unchanged, candidate pending human review; unauthorized approval, leaked group and missing review metadata blocked; no model was promoted. Neither this fixture nor earlier public STS counts toward 200 complaint pairs.
 
 Remaining gates (not another synthetic development cycle): check exact implementing commit CI; acquire genuinely independent reviewed 200-pair Saudi complaint sample (last verified 0/200), validate source/rights/author and independent reviews/adjudication, run frozen BGE-M3/lexical/hybrid evaluation and review results; obtain officially fixed Pillow dependency and verify clean unsuppressed audit. Real institutional authentication, production data governance/isolation and recovery, authorized field pilot and explicit release decision require separate authority/evidence. Continue monitoring blockers; avoid more fabricated benchmarks or repetitive lab updates unless a concrete issue or new evidence arrives. No production change, deployment, main merge, paid service, real customer data or formal Stage 9 acceptance.
+
+
+## Verified integrated candidate (2e8e2c4202df836bd64841fd3e629728815f6c8c)
+- [771 regression executions in 10.334 s, OK](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51321452592/job/158545447354).
+- [Chromium desktop/mobile pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51321452649/job/158545449385).
+- [Isolated PostgreSQL RLS pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51321452567/job/158545447413).
+- [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51321452621/job/158545447352): static no findings, dependency audit failed on Pillow 13.0.0 CVE-2026-137940. This is historical, not evidence for the new text-risk commit. The independent human pair gate remains open.
+
+User requested parallel substantive engineering while external gates remain open. New text-driven risk review closes identified structured-metadata dependency without changing legacy path; see [core_v2_text_risk_report.md](core_v2_text_risk_report.md). No production or release approval.

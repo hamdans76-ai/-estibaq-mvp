@@ -1,4 +1,6 @@
 """Synthetic integration of six modules; no external calls."""
+from itertools import islice
+from quality_lab.core_alert_review import MAX_ROWS
 from quality_lab.core_intake import deduplicate
 from quality_lab.core_nlp import analyze
 from quality_lab.core_cause import classify
@@ -13,8 +15,9 @@ from quality_lab.core_incident_review import review_incidents
 from quality_lab.core_dialect_issue import inspect_dialect
 from quality_lab.core_dialect_v3 import inspect_dialect_v3
 from quality_lab.core_resolution_review import inspect_request
+from quality_lab.core_text_risk import review_text_risk, validate_scope
 
-def run(rows, documents, tenant, roles, now, query='', snapshot=None, *, encoder=None, incident_review=False, incident_evidence_lookup=None, dialect_review=False, dialect_version="v2", resolution_review=False):
+def run(rows, documents, tenant, roles, now, query='', snapshot=None, *, encoder=None, incident_review=False, incident_evidence_lookup=None, dialect_review=False, dialect_version="v2", resolution_review=False, text_risk_scope=None, text_risk_ledger=None, text_risk_end=None):
     if not isinstance(roles,(set,frozenset)) or 'analyst' not in roles:
         raise PermissionError('analyst required')
     if snapshot is not None and snapshot.scope.tenant != tenant:
@@ -27,6 +30,20 @@ def run(rows, documents, tenant, roles, now, query='', snapshot=None, *, encoder
         raise ValueError('explicit dialect version opt-in required')
     if type(resolution_review) is not bool:
         raise ValueError('explicit resolution review opt-in required')
+    if text_risk_scope is None and (text_risk_ledger is not None or text_risk_end is not None):
+        raise ValueError('explicit text risk scope required')
+    if text_risk_scope is not None:
+        validate_scope(text_risk_scope,tenant,roles)
+        if snapshot is not None and snapshot.scope != text_risk_scope:
+            raise PermissionError('text risk snapshot scope mismatch')
+        # Run on the original input so this review can detect exact-scope
+        # conflicting source IDs rather than silently losing quarantined rows.
+        # Bound materialization; never consume an unbounded iterator.
+        rows=list(islice(rows,MAX_ROWS+1))
+        if len(rows)>MAX_ROWS:
+            raise ValueError('lab input bound exceeded')
+        text_risk=review_text_risk(rows,text_risk_scope,now,tenant=tenant,roles=roles,
+                                   ledger_rows=text_risk_ledger,weekly_end=text_risk_end)
     intake = deduplicate(rows,tenant)
     selected = intake['rows']
     result = {'synthetic':True, 'intake':{k:v for k,v in intake.items() if k!='rows'},
@@ -38,6 +55,8 @@ def run(rows, documents, tenant, roles, now, query='', snapshot=None, *, encoder
             'quality':measure(snapshot) if snapshot is not None else None,
             'agents':propose(selected,tenant,roles,now),
             'learning':'awaiting_reviewed_holdout'}
+    if text_risk_scope is not None:
+        result['text_risk_review'] = text_risk
     if incident_review:
         result['incident_review'] = review_incidents(selected, tenant, roles, encoder=encoder,
                                                      evidence_lookup=incident_evidence_lookup)
