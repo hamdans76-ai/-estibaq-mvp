@@ -38,6 +38,7 @@ jobs:
         run: |
           python -m venv /tmp/estibaq-pillow-runtime
           source /tmp/estibaq-pillow-runtime/bin/activate
+          python -m pip install --upgrade 'pip==26.2' 'setuptools==84.1.0'
           python -m pip install -r estibaq/quality_lab/requirements-core-v2-lock.txt
           python -m pip wheel --no-deps --wheel-dir /tmp/pillow-wheel ./upstream
           sha256sum /tmp/pillow-wheel/*.whl
@@ -62,8 +63,23 @@ jobs:
         if: always()
         run: |
           test -s /tmp/estibaq-pillow-runtime-resolved.txt
+          python -m pip install --upgrade 'pip==26.2' 'setuptools==84.1.0'
           python -m pip install pip-audit==2.10.1
-          pip-audit -r /tmp/estibaq-pillow-runtime-resolved.txt --no-deps --disable-pip
+          audit_exit=0
+          pip-audit -r /tmp/estibaq-pillow-runtime-resolved.txt --no-deps --disable-pip -f json -o /tmp/estibaq-pillow-audit.json || audit_exit=$?
+          python - "$audit_exit" <<'PY'
+          import json, sys
+          with open("/tmp/estibaq-pillow-audit.json", encoding="utf-8") as f:
+              result=json.load(f)
+          dependencies=result["dependencies"]
+          skipped=[d["name"] for d in dependencies if d.get("skip_reason")]
+          vulnerable=[(d["name"],d.get("version"),v["id"]) for d in dependencies for v in d.get("vulns",[])]
+          print("PILLOW_LAB_AUDITED", len(dependencies)-len(skipped))
+          print("PILLOW_LAB_SKIPPED", skipped)
+          print("PILLOW_LAB_VULNERABLE", vulnerable)
+          if int(sys.argv[1]) or skipped or vulnerable:
+              raise SystemExit(1)
+          PY
       - name: Release restriction
         if: always()
         run: echo "Experimental prerelease compatibility only. No stable release, production approval, or override of the standard dependency gate."
