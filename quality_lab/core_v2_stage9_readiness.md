@@ -145,3 +145,12 @@ New [exact-scope pipeline feed](core_v2_scoped_pipeline_report.md) closes demons
 - [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51336664795/job/158597201770): static no findings, dependency audit failed on Pillow 13.0.0 CVE-2026-137940. No suppression. Historical exact-candidate evidence only.
 
 New [engine transition/rollback-view review](core_v2_engine_transition_ar.md) demonstrates semantic differences using one authorized lab snapshot and notes the actual main per-record contract differs from both lab group policies. No production deployment comparison or replacement approval; the external pair, security, field, IAM, functional-parity and explicit user decision gates remain.
+
+
+## Verified engine-review candidate (0bbdfb6a5ba0938e05a925f6f8d88b092db5e3b2)
+- [848 regression executions in 19.514 s, OK](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51338747292/job/158604289363).
+- [Chromium desktop/mobile Stage H pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51338747251/job/158604289726).
+- [Isolated PostgreSQL RLS pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51338747219/job/158604289981).
+- [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51338747095/job/158604288752): static no findings, dependency audit failed on Pillow 13.0.0 CVE-2026-137940. No suppression. Historical exact-candidate evidence only.
+
+User agreed to gradual integration within existing laboratory/no-production constraints. [Phase 1 normalized legacy + text parallel adapter](core_v2_gradual_integration_ar.md) protects lab individual warning flags without treating group review as a replacement; actual GPT inference, production notifications and real IAM/data are untested. External gates and separate explicit production decision remain open.
