@@ -1,0 +1,458 @@
+{
+  "environment": {
+    "logical_cpus": 9,
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "3.12.16"
+  },
+  "independent": [
+    {
+      "completed": 12,
+      "completed_service": {
+        "max_ms": 11.833,
+        "median_ms": 8.913,
+        "p95_ms": 11.833
+      },
+      "elapsed_ms": 38.81,
+      "expected_denials": 4,
+      "foreign_provider_rejections": 4,
+      "journal_events": 60,
+      "production_capacity_established": false,
+      "synthetic": true,
+      "tenants": 4,
+      "verified_journals": 4
+    },
+    {
+      "completed": 24,
+      "completed_service": {
+        "max_ms": 34.549,
+        "median_ms": 21.861,
+        "p95_ms": 34.457
+      },
+      "elapsed_ms": 112.867,
+      "expected_denials": 8,
+      "foreign_provider_rejections": 8,
+      "journal_events": 120,
+      "production_capacity_established": false,
+      "synthetic": true,
+      "tenants": 8,
+      "verified_journals": 8
+    },
+    {
+      "completed": 48,
+      "completed_service": {
+        "max_ms": 57.773,
+        "median_ms": 40.713,
+        "p95_ms": 57.535
+      },
+      "elapsed_ms": 201.103,
+      "expected_denials": 16,
+      "foreign_provider_rejections": 16,
+      "journal_events": 240,
+      "production_capacity_established": false,
+      "synthetic": true,
+      "tenants": 16,
+      "verified_journals": 16
+    }
+  ],
+  "pipeline": [
+    {
+      "median_completed_per_second": 91.031,
+      "median_elapsed_ms": 703.055,
+      "median_queue_p95_ms": 667.036,
+      "median_service_p95_ms": 13.627,
+      "runs": [
+        {
+          "completed": 64,
+          "completed_per_second": 86.426,
+          "completed_queue_inclusive": {
+            "max_ms": 732.945,
+            "median_ms": 375.96,
+            "p95_ms": 695.021
+          },
+          "completed_service": {
+            "max_ms": 17.309,
+            "median_ms": 11.383,
+            "p95_ms": 14.111
+          },
+          "elapsed_ms": 740.52,
+          "expected_denials": 64,
+          "mixed_input_rows": 1632,
+          "mock_encoder": true,
+          "peak_inflight": 1,
+          "production_capacity_established": false,
+          "requests": 128,
+          "rows_per_tenant": 100,
+          "synthetic": true,
+          "tenants": 16,
+          "unexpected_outcomes": 0,
+          "verified_audit_events": 128,
+          "workers": 1
+        },
+        {
+          "completed": 64,
+          "completed_per_second": 91.031,
+          "completed_queue_inclusive": {
+            "max_ms": 695.826,
+            "median_ms": 366.683,
+            "p95_ms": 667.036
+          },
+          "completed_service": {
+            "max_ms": 18.303,
+            "median_ms": 10.54,
+            "p95_ms": 13.627
+          },
+          "elapsed_ms": 703.055,
+          "expected_denials": 64,
+          "mixed_input_rows": 1632,
+          "mock_encoder": true,
+          "peak_inflight": 1,
+          "production_capacity_established": false,
+          "requests": 128,
+          "rows_per_tenant": 100,
+          "synthetic": true,
+          "tenants": 16,
+          "unexpected_outcomes": 0,
+          "verified_audit_events": 128,
+          "workers": 1
+        },
+        {
+          "completed": 64,
+          "completed_per_second": 107.279,
+          "completed_queue_inclusive": {
+            "max_ms": 589.471,
+            "median_ms": 286.303,
+            "p95_ms": 560.07
+          },
+          "completed_service": {
+            "max_ms": 14.065,
+            "median_ms": 9.278,
+            "p95_ms": 11.259
+          },
+          "elapsed_ms": 596.574,
+          "expected_denials": 64,
+          "mixed_input_rows": 1632,
+          "mock_encoder": true,
+          "peak_inflight": 1,
+          "production_capacity_established": false,
+          "requests": 128,
+          "rows_per_tenant": 100,
+          "synthetic": true,
+          "tenants": 16,
+          "unexpected_outcomes": 0,
+          "verified_audit_events": 128,
+          "workers": 1
+        }
+      ],
+      "workers": 1
+    },
+    {
+      "median_completed_per_second": 96.469,
+      "median_elapsed_ms": 663.424,
+      "median_queue_p95_ms": 641.936,
+      "median_service_p95_ms": 87.838,
+      "runs": [
+        {
+          "completed": 64,
+          "completed_per_second": 96.469,
+          "completed_queue_inclusive": {
+            "max_ms": 656.874,
+            "median_ms": 353.452,
+            "p95_ms": 641.936
+          },
+          "completed_service": {
+            "max_ms": 142.669,
+            "median_ms": 32.928,
+            "p95_ms": 87.838
+          },
+          "elapsed_ms": 663.424,
+          "expected_denials": 64,
+          "mixed_input_rows": 1632,
+          "mock_encoder": true,
+          "peak_inflight": 4,
+          "production_capacity_established": false,
+          "requests": 128,
+          "rows_per_tenant": 100,
+          "synthetic": true,
+          "tenants": 16,
+          "unexpected_outcomes": 0,
+          "verified_audit_events": 128,
+          "workers": 4
+        },
+        {
+          "completed": 64,
+          "completed_per_second": 83.191,
+          "completed_queue_inclusive": {
+            "max_ms": 745.509,
+            "median_ms": 394.108,
+            "p95_ms": 731.584
+          },
+          "completed_service": {
+            "max_ms": 139.695,
+            "median_ms": 40.59,
+            "p95_ms": 89.405
+          },
+          "elapsed_ms": 769.31,
+          "expected_denials": 64,
+          "mixed_input_rows": 1632,
+          "mock_encoder": true,
+          "peak_inflight": 4,
+          "production_capacity_established": false,
+          "requests": 128,
+          "rows_per_tenant": 100,
+          "synthetic": true,
+          "tenants": 16,
+          "unexpected_outcomes": 0,
+          "verified_audit_events": 128,
+          "workers": 4
+        },
+        {
+          "completed": 64,
+          "completed_per_second": 97.006,
+          "completed_queue_inclusive": {
+            "max_ms": 652.514,
+            "median_ms": 338.925,
+            "p95_ms": 630.391
+          },
+          "completed_service": {
+            "max_ms": 108.613,
+            "median_ms": 34.987,
+            "p95_ms": 82.326
+          },
+          "elapsed_ms": 659.753,
+          "expected_denials": 64,
+          "mixed_input_rows": 1632,
+          "mock_encoder": true,
+          "peak_inflight": 4,
+          "production_capacity_established": false,
+          "requests": 128,
+          "rows_per_tenant": 100,
+          "synthetic": true,
+          "tenants": 16,
+          "unexpected_outcomes": 0,
+          "verified_audit_events": 128,
+          "workers": 4
+        }
+      ],
+      "workers": 4
+    },
+    {
+      "median_completed_per_second": 98.032,
+      "median_elapsed_ms": 652.851,
+      "median_queue_p95_ms": 610.214,
+      "median_service_p95_ms": 171.387,
+      "runs": [
+        {
+          "completed": 64,
+          "completed_per_second": 98.032,
+          "completed_queue_inclusive": {
+            "max_ms": 620.147,
+            "median_ms": 328.529,
+            "p95_ms": 610.214
+          },
+          "completed_service": {
+            "max_ms": 264.015,
+            "median_ms": 70.866,
+            "p95_ms": 164.031
+          },
+          "elapsed_ms": 652.851,
+          "expected_denials": 64,
+          "mixed_input_rows": 1632,
+          "mock_encoder": true,
+          "peak_inflight": 8,
+          "production_capacity_established": false,
+          "requests": 128,
+          "rows_per_tenant": 100,
+          "synthetic": true,
+          "tenants": 16,
+          "unexpected_outcomes": 0,
+          "verified_audit_events": 128,
+          "workers": 8
+        },
+        {
+          "completed": 64,
+          "completed_per_second": 102.29,
+          "completed_queue_inclusive": {
+            "max_ms": 597.523,
+            "median_ms": 315.33,
+            "p95_ms": 589.706
+          },
+          "completed_service": {
+            "max_ms": 263.597,
+            "median_ms": 56.101,
+            "p95_ms": 183.586
+          },
+          "elapsed_ms": 625.674,
+          "expected_denials": 64,
+          "mixed_input_rows": 1632,
+          "mock_encoder": true,
+          "peak_inflight": 8,
+          "production_capacity_established": false,
+          "requests": 128,
+          "rows_per_tenant": 100,
+          "synthetic": true,
+          "tenants": 16,
+          "unexpected_outcomes": 0,
+          "verified_audit_events": 128,
+          "workers": 8
+        },
+        {
+          "completed": 64,
+          "completed_per_second": 91.791,
+          "completed_queue_inclusive": {
+            "max_ms": 661.348,
+            "median_ms": 358.603,
+            "p95_ms": 651.743
+          },
+          "completed_service": {
+            "max_ms": 213.155,
+            "median_ms": 67.804,
+            "p95_ms": 171.387
+          },
+          "elapsed_ms": 697.24,
+          "expected_denials": 64,
+          "mixed_input_rows": 1632,
+          "mock_encoder": true,
+          "peak_inflight": 8,
+          "production_capacity_established": false,
+          "requests": 128,
+          "rows_per_tenant": 100,
+          "synthetic": true,
+          "tenants": 16,
+          "unexpected_outcomes": 0,
+          "verified_audit_events": 128,
+          "workers": 8
+        }
+      ],
+      "workers": 8
+    },
+    {
+      "median_completed_per_second": 96.82,
+      "median_elapsed_ms": 661.019,
+      "median_queue_p95_ms": 637.51,
+      "median_service_p95_ms": 363.024,
+      "runs": [
+        {
+          "completed": 64,
+          "completed_per_second": 96.82,
+          "completed_queue_inclusive": {
+            "max_ms": 650.924,
+            "median_ms": 439.178,
+            "p95_ms": 637.51
+          },
+          "completed_service": {
+            "max_ms": 485.803,
+            "median_ms": 113.04,
+            "p95_ms": 363.024
+          },
+          "elapsed_ms": 661.019,
+          "expected_denials": 64,
+          "mixed_input_rows": 1632,
+          "mock_encoder": true,
+          "peak_inflight": 16,
+          "production_capacity_established": false,
+          "requests": 128,
+          "rows_per_tenant": 100,
+          "synthetic": true,
+          "tenants": 16,
+          "unexpected_outcomes": 0,
+          "verified_audit_events": 128,
+          "workers": 16
+        },
+        {
+          "completed": 64,
+          "completed_per_second": 107.085,
+          "completed_queue_inclusive": {
+            "max_ms": 588.397,
+            "median_ms": 368.845,
+            "p95_ms": 575.907
+          },
+          "completed_service": {
+            "max_ms": 459.472,
+            "median_ms": 107.71,
+            "p95_ms": 293.615
+          },
+          "elapsed_ms": 597.656,
+          "expected_denials": 64,
+          "mixed_input_rows": 1632,
+          "mock_encoder": true,
+          "peak_inflight": 16,
+          "production_capacity_established": false,
+          "requests": 128,
+          "rows_per_tenant": 100,
+          "synthetic": true,
+          "tenants": 16,
+          "unexpected_outcomes": 0,
+          "verified_audit_events": 128,
+          "workers": 16
+        },
+        {
+          "completed": 64,
+          "completed_per_second": 78.839,
+          "completed_queue_inclusive": {
+            "max_ms": 799.823,
+            "median_ms": 468.176,
+            "p95_ms": 784.599
+          },
+          "completed_service": {
+            "max_ms": 621.742,
+            "median_ms": 149.512,
+            "p95_ms": 411.084
+          },
+          "elapsed_ms": 811.779,
+          "expected_denials": 64,
+          "mixed_input_rows": 1632,
+          "mock_encoder": true,
+          "peak_inflight": 16,
+          "production_capacity_established": false,
+          "requests": 128,
+          "rows_per_tenant": 100,
+          "synthetic": true,
+          "tenants": 16,
+          "unexpected_outcomes": 0,
+          "verified_audit_events": 128,
+          "workers": 16
+        }
+      ],
+      "workers": 16
+    }
+  ],
+  "shared": [
+    {
+      "automatic_retry": false,
+      "completed": 1,
+      "concurrent_attempts": 4,
+      "elapsed_ms": 21.957,
+      "journal_events": 4,
+      "production_capacity_established": false,
+      "provider_reads": 1,
+      "stale_checkpoint_rejections": 3,
+      "synthetic": true,
+      "tenants": 4
+    },
+    {
+      "automatic_retry": false,
+      "completed": 1,
+      "concurrent_attempts": 8,
+      "elapsed_ms": 36.982,
+      "journal_events": 4,
+      "production_capacity_established": false,
+      "provider_reads": 1,
+      "stale_checkpoint_rejections": 7,
+      "synthetic": true,
+      "tenants": 8
+    },
+    {
+      "automatic_retry": false,
+      "completed": 1,
+      "concurrent_attempts": 16,
+      "elapsed_ms": 88.247,
+      "journal_events": 4,
+      "production_capacity_established": false,
+      "provider_reads": 1,
+      "stale_checkpoint_rejections": 15,
+      "synthetic": true,
+      "tenants": 16
+    }
+  ],
+  "synthetic": true
+}

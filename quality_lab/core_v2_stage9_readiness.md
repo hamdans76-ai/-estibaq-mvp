@@ -109,3 +109,12 @@ User requested parallel substantive engineering while external gates remain open
 - [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51323448598/job/158552235632): static no findings; dependency audit failed on Pillow 13.0.0 CVE-2026-137940. No suppression. This is historical exact-candidate evidence, not the new monitor commit.
 
 New opt-in model monitoring and guarded learning: [core_v2_model_monitor_report.md](core_v2_model_monitor_report.md). Actual review gates still open; user requested reminders before, during and after formal review about core_text_risk integration/replacement. No automatic replacement or production change.
+
+
+## Verified model-monitor candidate (6c1416ed8bbabe63517dd970e1b4beccf74ffa00)
+- [803 regression executions in 9.588 s, OK](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51326565025/job/158562851903).
+- [Chromium desktop/mobile pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51326565066/job/158562852327).
+- [Isolated PostgreSQL RLS pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51326565101/job/158562852078).
+- [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51326565053/job/158562852471): static no findings, dependency audit failed on Pillow 13.0.0 CVE-2026-137940. No suppression. Historical exact-candidate result, not new load commit evidence.
+
+The [concurrent multi-tenant report](core_v2_multitenant_report.md) documents real local measured pipeline concurrency and SQLite contention. No production capacity or formal acceptance. User-requested integration reminders remain in plan/monitoring task.
