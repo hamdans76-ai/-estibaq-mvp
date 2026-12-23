@@ -17,12 +17,48 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m venv /tmp/estibaq-audit
+      - name: Upgrade isolated audit environment installers
+        run: /tmp/estibaq-audit/bin/python -m pip install --upgrade 'pip==26.2' 'setuptools==84.1.0'
       - run: /tmp/estibaq-audit/bin/pip install -r quality_lab/requirements-core-v2-lock.txt
       - run: /tmp/estibaq-audit/bin/pip freeze > /tmp/estibaq-resolved.txt
       - run: cat /tmp/estibaq-resolved.txt
+      - name: Enumerate every installed runtime dependency including installer tools
+        run: |
+          /tmp/estibaq-audit/bin/python -m pip check
+          /tmp/estibaq-audit/bin/python -m pip list --format=freeze > /tmp/estibaq-resolved-all.txt
+          cat /tmp/estibaq-resolved-all.txt
+      - run: python -m pip install --upgrade 'pip==26.2' 'setuptools==84.1.0'
       - run: pip install pip-audit==2.10.1 bandit==1.9.4
       - name: Dependency vulnerability audit
-        run: pip-audit -r /tmp/estibaq-resolved.txt --no-deps --disable-pip
+        run: |
+          audit_exit=0
+          pip-audit -r /tmp/estibaq-resolved-all.txt --no-deps --disable-pip -f json -o /tmp/estibaq-dependency-audit.json || audit_exit=$?
+          python - "$audit_exit" <<'PY'
+          import json, re, sys
+          from collections import Counter
+          from pathlib import Path
+
+          def normalized(name):
+              return re.sub(r"[-_.]+", "-", name).lower()
+
+          expected = []
+          for line in Path("/tmp/estibaq-resolved-all.txt").read_text(encoding="utf-8").splitlines():
+              name, version = line.split("==", 1)
+              expected.append((normalized(name), version))
+          dependencies = json.loads(Path("/tmp/estibaq-dependency-audit.json").read_text(encoding="utf-8"))["dependencies"]
+          skipped = [d["name"] for d in dependencies if d.get("skip_reason")]
+          observed = [(normalized(d["name"]), d.get("version")) for d in dependencies if not d.get("skip_reason")]
+          vulnerable = [(d["name"], d.get("version"), v["id"]) for d in dependencies for v in d.get("vulns", [])]
+          missing = Counter(expected) - Counter(observed)
+          unexpected = Counter(observed) - Counter(expected)
+          print("ESTIBAQ_AUDITED", len(observed))
+          print("ESTIBAQ_SKIPPED", skipped)
+          print("ESTIBAQ_VULNERABLE", vulnerable)
+          print("ESTIBAQ_MISSING", dict(missing))
+          print("ESTIBAQ_UNEXPECTED", dict(unexpected))
+          if int(sys.argv[1]) or not expected or skipped or vulnerable or missing or unexpected:
+              raise SystemExit(1)
+          PY
       - name: Static code audit
         if: always()
         run: |
