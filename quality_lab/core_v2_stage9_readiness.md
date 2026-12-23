@@ -43,3 +43,26 @@ Implemented core_release_gate as offline diagnostic only. Requires independent c
 Actual local tests: 21/21 in 0.010 s, compileall passed; replay of the historical authentic connector capture reported regression, browser and static passing, dependencies and same-commit RLS blocked, external gates blocked, release_authorized false. All positive variations of technical/holdout evidence during unit tests are fabricated contract checks, not production measurements or new sample. Latest implementing commit CI pending. Added only a path trigger to the existing isolated branch RLS workflow for changes to the readiness validator; no deployment or new service.
 
 Next: verify latest regression, mobile, static/dependency and RLS results against exact new commit. Build and measure isolated restore/migration/rollback rehearsal with an operator runbook, preserving open independent sample and official security patch gates.
+
+
+## Verified release-gate candidate (87fd2b8adf53f579650f011597d493ec636a9b2a)
+
+- [Regression](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51317687653/job/158532609380): 744 executions, 21.087 s, succeeded.
+- [Browser](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51317687525/job/158532608883): Stage H scenarios passed 1280x800 and 390x844.
+- [RLS lab](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51317687593/job/158532609223): PostgreSQL 16 isolated lab completed with ESTIBAQ_RLS_LAB_PASS. This tests the isolated sample policy, not live Supabase or institutional IAM.
+- [Security](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51317687683/job/158532609578): Bandit no findings, dependency gate failed on Pillow 13.0.0 CVE-2026-137940. No suppression. Human-review holdout and production gates remain open.
+
+## Provisional Stage 9 — isolated backup, restore and migration rehearsal
+
+Added core_pilot_restore and core_pilot_restore_demo. Uses SQLite online backup for dedicated synthetic journal, checks integrity and exact external head before/after, rejects foreign tables, unsupported schema, corrupted or incomplete bundles. Bounded file size, dedicated store-derived domain-separated HMAC over canonical manifest (digest and byte count, exact checkpoint and schema version); independent manifest pin and latest external head required. Restore exclusively creates a new file, verifies copy and exact chain; never overwrites or promotes, rejects symlink/incorrect key/store/old recovery point, and tests WAL source backup. Rehearsal schema change adds compatible JSON event-kind index and user_version=2 only on separate verified clone; actual transaction rollback on injected fault or child process exit after DDL; successful migration and forward-compatible authorized writes checked. Rollback uses a separate verified baseline clone without post-baseline writes; refusing older checkpoint when state has advanced avoids silent loss. No client data, backup of production, secret store, cross-machine recovery, automatic failover or production RPO/RTO certification. Local operator owns protected independent head, key, manifest pin, filesystem and serial access; no encryption or backup retention enforcement.
+
+Actual local Python 3.12 / SQLite 3.55.0: 55/55 targeted executions (19 new restore/drill tests + 20 store + 16 handoff) in 0.671 s, compileall passed. Two specific measured CLI drills on temporary synthetic fixtures, not statistical benchmarks:
+
+| Synthetic requests | Journal events preserved | SQLite bytes | Backup ms | Restore ms | Migration ms | Rollback restore ms |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 4/4 | 8,192 | 1.359 | 1.075 | 1.236 | 1.040 |
+| 50 | 151/151 | 86,016 | 6.508 | 4.769 | 8.665 | 3.834 |
+
+Zero event loss relative to independently pinned head in these two drills. Both simulated migration failures rolled back; migrated clone supported a new authorized read; restored clone denied access after revocation; source head unchanged. No measured production recovery time or recovery point objective. Full CI for new implementing commit pending. Operational procedure in [core_v2_operations_runbook_ar.md](core_v2_operations_runbook_ar.md). Existing isolated RLS path trigger expanded only to this restore module and its tests for same-candidate evidence.
+
+Next: verify four same-commit workflows, perform integrated release evidence/operations drill across the isolated components, consolidate remaining real-world external gates and then avoid repeated synthetic work unless a material change warrants it.
