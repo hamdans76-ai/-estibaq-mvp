@@ -1,0 +1,43 @@
+{
+  "python": "3.12.16",
+  "platform": "Linux",
+  "runs": [
+    {
+      "tenants": 16,
+      "submitted": 64,
+      "completed": 48,
+      "foreign_denied": 16,
+      "provider_reads": 48,
+      "verified_events": 192,
+      "unexpected_outcomes": 0,
+      "elapsed_ms": 342.574,
+      "synthetic": true,
+      "production_capacity_established": false
+    },
+    {
+      "tenants": 16,
+      "submitted": 64,
+      "completed": 48,
+      "foreign_denied": 16,
+      "provider_reads": 48,
+      "verified_events": 192,
+      "unexpected_outcomes": 0,
+      "elapsed_ms": 322.623,
+      "synthetic": true,
+      "production_capacity_established": false
+    },
+    {
+      "tenants": 16,
+      "submitted": 64,
+      "completed": 48,
+      "foreign_denied": 16,
+      "provider_reads": 48,
+      "verified_events": 192,
+      "unexpected_outcomes": 0,
+      "elapsed_ms": 350.625,
+      "synthetic": true,
+      "production_capacity_established": false
+    }
+  ],
+  "source": "fixed synthetic retail pilot fixtures; no production or real customer data"
+}

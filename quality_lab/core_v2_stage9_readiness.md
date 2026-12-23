@@ -118,3 +118,12 @@ New opt-in model monitoring and guarded learning: [core_v2_model_monitor_report.
 - [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51326565053/job/158562852471): static no findings, dependency audit failed on Pillow 13.0.0 CVE-2026-137940. No suppression. Historical exact-candidate result, not new load commit evidence.
 
 The [concurrent multi-tenant report](core_v2_multitenant_report.md) documents real local measured pipeline concurrency and SQLite contention. No production capacity or formal acceptance. User-requested integration reminders remain in plan/monitoring task.
+
+
+## Verified multi-tenant load candidate (2f7bd2b6ba09982bd3b49a3131609fabae25b757)
+- [809 regression executions in 13.833 s, OK](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51333435888/job/158586236340).
+- [Chromium desktop/mobile Stage H pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51333435848/job/158586222005).
+- [Isolated PostgreSQL RLS pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51333436128/job/158586218953).
+- [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51333436022/job/158586218795): static no findings, dependency audit failed on Pillow 13.0.0 CVE-2026-137940. No suppression. Historical exact candidate, not coordinator commit evidence.
+
+New [bounded pilot coordinator](core_v2_coordinator_report.md) addresses shared-head contention with actual local scoped admission and external checkpoint settlement. Does not establish production availability, distributed coordination or real IAM. Keep external gates open; no production or paid service.
