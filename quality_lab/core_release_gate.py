@@ -79,7 +79,12 @@ def _gate(status,reason,run=None,job=None):
 def _validate_workflow(capture,key,candidate,as_of):
     """Validate exact candidate/repo/branch, latest attempt, required job/steps."""
     path,name,job_name,required=WORKFLOWS[key]
-    prerequisites=("Run actions/checkout@v4","Run actions/setup-python@v5")
+    # PostgreSQL RLS lab does not use Python; verify its actual container setup.
+    prerequisites=("Run actions/checkout@v4",)
+    if key=="rls":
+        prerequisites+=("Initialize containers",)
+    else:
+        prerequisites+=("Run actions/setup-python@v5",)
     setup={
         "regression":("Run python -m pip install -r quality_lab/requirements-core-v2-lock.txt",),
         "browser":("Run pip install streamlit playwright","Run python -m playwright install --with-deps chromium"),

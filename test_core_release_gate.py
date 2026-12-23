@@ -39,6 +39,26 @@ class ReadinessTests(unittest.TestCase):
         self.assertFalse(r["release_authorized"])
         self.assertFalse(r["commercial_readiness_established"])
 
+    def test_actual_capture_rls_does_not_require_python(self):
+        data=json.loads(Path("quality_lab/release_evidence/90f94c38.json").read_text())
+        result=assess(data,candidate=data["candidate"],
+                      pinned_digest="cb5d27339030e860764c28913723b42fb2aff29df566dec72cd0e9c1ad6e5c87",
+                      as_of=_time(data["captured_at"]))
+        self.assertEqual(result["gates"]["regression"]["test_executions"],763)
+        self.assertEqual({k for k,v in result["gates"].items() if v["status"]=="passed"},
+                         {"regression","browser","static_analysis","rls"})
+        self.assertFalse(result["technical_evidence_complete"])
+        self.assertFalse(result["release_authorized"])
+
+    def test_rls_container_setup_required(self):
+        data=json.loads(Path("quality_lab/release_evidence/90f94c38.json").read_text())
+        r=next(r for r in data["runs"] if r["path"]==WORKFLOWS["rls"][0])
+        step=next(s for s in r["jobs"][0]["steps"] if s["name"]=="Initialize containers")
+        step["conclusion"]="skipped"
+        result=assess(data,candidate=data["candidate"],pinned_digest=capture_digest(data),
+                      as_of=_time(data["captured_at"]))
+        self.assertEqual(result["gates"]["rls"]["reason"],"required_setup_step_not_successful")
+
     def test_digest_tampering(self):
         self.data["holdout"]={"n":200}
         with self.assertRaises(ValueError):
@@ -172,7 +192,7 @@ class ReadinessTests(unittest.TestCase):
         j=r["jobs"][0];j.update(id=900002,name=job,run_id=r["id"],
                                log_summary={"rls_lab_pass":True})
         j["steps"]=[{"name":n,"status":"completed","conclusion":"success"}
-                    for n in ("Run actions/checkout@v4","Run actions/setup-python@v5",*required)]
+                    for n in ("Initialize containers","Run actions/checkout@v4",*required)]
         self.data["runs"].append(r)
         result=self.run_gate()
         self.assertTrue(result["technical_evidence_complete"])
