@@ -116,3 +116,7 @@ Add a local bounded SQLite store for trusted fictional registry/membership/grant
 
 ## Stage H continuation: recoverable external checkpoint handoff
 Add optional signed exact base/next intent retained by trusted sink before SQLite commit; local fsynced non-clobber pending file and independently initialized trusted head, exact committed/not-committed recovery without provider replay or result redelivery, durable checkpoint before cleanup, fail closed on divergence, corruption, missing head or wrong key/store. Test actual subprocess exits on both sides of commit. Prototype only; protected external store and production operator/auth remain outside scope. Begin provisional Stage 9 evidence register while accreditation gates remain open.
+
+
+## Provisional Stage 9 continuation: offline release-evidence gate
+Implement structural verification of authenticated latest-attempt GitHub capture by independently retained digest, exact candidate/repo/branch/job/steps/log markers and proposed 24-hour freshness; separate static from dependency gate, require same-candidate RLS, refuse incomplete/failed/mismatched input. Preserve independently verified historical 723-test candidate capture; no reuse on new commits. Check holdout metadata only, always block external human provenance/acceptance and production authentication/operations/pilot/governance/user approval. Add readiness validator path trigger to existing branch-only RLS lab. No deployment or release authorization. See core_v2_stage9_readiness.md.

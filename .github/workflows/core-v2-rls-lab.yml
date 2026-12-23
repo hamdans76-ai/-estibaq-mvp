@@ -2,7 +2,7 @@ name: Estibaq V2 RLS lab
 on:
   push:
     branches: [feature/estibaq-ai-core-v2]
-    paths: ['quality_lab/core_rls_lab.sql', '.github/workflows/core-v2-rls-lab.yml']
+    paths: ['quality_lab/core_rls_lab.sql', '.github/workflows/core-v2-rls-lab.yml', 'quality_lab/core_release_gate.py', 'test_core_release_gate.py']
 permissions:
   contents: read
 jobs:
