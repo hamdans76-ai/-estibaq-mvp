@@ -1,8 +1,18 @@
 import unittest
 from streamlit.testing.v1 import AppTest
+# Functional preview tests, not a performance SLA. Keep assertions unchanged and
+# bound each script invocation on a shared CI runner (previous default: 3s).
+PREVIEW_TIMEOUT_SECONDS = 10
+
+
+def preview_app():
+    return AppTest.from_file('quality_lab/core_pipeline_preview.py',
+                             default_timeout=PREVIEW_TIMEOUT_SECONDS).run()
+
+
 class QualityPreviewTests(unittest.TestCase):
     def test_coverage_gate(self):
-        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        app=preview_app()
         self.assertEqual(len(app.exception),0)
         self.assertTrue(any('مؤشر ESQI: غير متاح' in m.value for m in app.markdown))
         app.checkbox[0].check().run()
@@ -10,7 +20,7 @@ class QualityPreviewTests(unittest.TestCase):
         self.assertTrue(any('مؤشر ESQI: 83.75' in m.value for m in app.markdown))
 
     def test_coverage_ledger_sector_views(self):
-        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        app=preview_app()
         self.assertEqual(len(app.exception),0)
         self.assertTrue(any('أيام التغطية المكتملة: 6/7' in m.value for m in app.markdown))
         self.assertTrue(any('سجلات الشكاوى لكل 1000 معاملة: غير متاح' in m.value for m in app.markdown))
@@ -21,7 +31,7 @@ class QualityPreviewTests(unittest.TestCase):
         self.assertTrue(any('سجلات الشكاوى لكل 1000 معاملة: 8.0' in m.value for m in app.markdown))
 
     def test_exposure_comparison_and_volume_reversal(self):
-        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        app=preview_app()
         self.assertEqual(len(app.exception),0)
         self.assertTrue(any('اتجاه معدل الشكاوى: غير متاح' in m.value for m in app.markdown))
         self.assertTrue(any('مقارنة حجم المعاملات: غير متاحة' in m.value for m in app.markdown))
@@ -33,7 +43,7 @@ class QualityPreviewTests(unittest.TestCase):
         self.assertTrue(any('ارتفاع عدد الشكاوى لا يعني ارتفاع معدلها' in m.value for m in app.info))
 
     def test_evidence_linked_review_screen(self):
-        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        app=preview_app()
         self.assertEqual(len(app.exception),0)
         self.assertTrue(any('نمط منتشر عبر الأيام والرموز: التقييم متوقف لنقص التغطية' in m.value for m in app.markdown))
         app.checkbox[0].check().run()
@@ -43,7 +53,7 @@ class QualityPreviewTests(unittest.TestCase):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
 
     def test_case_lifecycle_preview(self):
-        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        app=preview_app()
         self.assertEqual(len(app.exception),0)
         self.assertTrue(any('متابعة الحالة: بانتظار اكتمال التغطية' in m.value for m in app.markdown))
         app.checkbox[0].check().run()
@@ -55,7 +65,7 @@ class QualityPreviewTests(unittest.TestCase):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
 
     def test_repeated_case_preview(self):
-        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        app=preview_app()
         self.assertEqual(len(app.exception),0)
         self.assertFalse(any('الإجراءات المقاسة: 2' in m.value for m in app.markdown))
         app.checkbox[0].check().run()
@@ -66,7 +76,7 @@ class QualityPreviewTests(unittest.TestCase):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
 
     def test_case_store_preview(self):
-        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        app=preview_app()
         self.assertEqual(len(app.exception),0)
         self.assertFalse(any('استعادة الحالة من SQLite: تطابق السجل' in m.value for m in app.markdown))
         app.checkbox[0].check().run()
@@ -75,7 +85,7 @@ class QualityPreviewTests(unittest.TestCase):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
 
     def test_case_recovery_preview(self):
-        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        app=preview_app()
         self.assertEqual(len(app.exception),0)
         self.assertFalse(any('استعادة بعد انقطاع التأكيد: دون تكرار الحدث' in m.value for m in app.markdown))
         app.checkbox[0].check().run()
@@ -84,7 +94,7 @@ class QualityPreviewTests(unittest.TestCase):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
 
     def test_source_provenance_preview(self):
-        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        app=preview_app()
         self.assertEqual(len(app.exception),0)
         self.assertFalse(any('ادعاء غير متحقق: لا يعتمد كدليل' in m.value for m in app.markdown))
         app.checkbox[0].check().run()
@@ -96,7 +106,7 @@ class QualityPreviewTests(unittest.TestCase):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
 
     def test_linked_provenance_preview(self):
-        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        app=preview_app()
         self.assertEqual(len(app.exception),0)
         self.assertFalse(any('سجل المصادر والحالات: استعادة مشتركة من SQLite' in m.value for m in app.markdown))
         app.checkbox[0].check().run()
@@ -107,7 +117,7 @@ class QualityPreviewTests(unittest.TestCase):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
 
     def test_rereview_preview(self):
-        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        app=preview_app()
         self.assertEqual(len(app.exception),0)
         self.assertFalse(any('استبدال الدليل: إعادة تحقق' in m.value for m in app.markdown))
         app.checkbox[0].check().run()
@@ -116,7 +126,7 @@ class QualityPreviewTests(unittest.TestCase):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
 
     def test_correction_preview(self):
-        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        app=preview_app()
         self.assertEqual(len(app.exception),0)
         self.assertFalse(any('تقييم مصحح مستقل:' in m.value for m in app.markdown))
         app.checkbox[0].check().run()
@@ -125,7 +135,7 @@ class QualityPreviewTests(unittest.TestCase):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
 
     def test_corrected_disposition_preview(self):
-        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        app=preview_app()
         self.assertEqual(len(app.exception),0)
         self.assertFalse(any('التقييم المصحح المستوفي:' in m.value for m in app.markdown))
         app.checkbox[0].check().run()
@@ -135,7 +145,7 @@ class QualityPreviewTests(unittest.TestCase):
             self.assertTrue(any(label in m.value for m in app.markdown),label)
 
     def test_multi_disposition_recovery_preview(self):
-        app=AppTest.from_file('quality_lab/core_pipeline_preview.py').run()
+        app=preview_app()
         self.assertEqual(len(app.exception),0)
         self.assertFalse(any('استعادة قرار التصحيح:' in m.value for m in app.markdown))
         app.checkbox[0].check().run()

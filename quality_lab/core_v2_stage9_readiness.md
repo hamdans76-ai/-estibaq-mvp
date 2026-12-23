@@ -163,3 +163,12 @@ User agreed to gradual integration within existing laboratory/no-production cons
 - [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51340337842/job/158609687702): static no findings, dependency audit failed on Pillow 13.0.0 CVE-2026-137940. No suppression. Historical exact-candidate evidence only.
 
 Added [individual urgency human evaluation protocol and empty packets](review_templates/urgency/README.md), 13 new and 82 total targeted local software tests passed; no independent labels or true legacy inference, no BGE-M3 evidence, no real field or production assessment. Proposed thresholds require external validation and separate approval. Same four mandatory existing release checks remain required for this new candidate. Preserve before/during/after review reminders and no switch.
+
+
+## Actual candidate 86bfe7066fc23bfa738b88d45a7634ee933bd837 results / corrective work
+- [Regression executed 876 tests in 29.717 s; one error (3-second Streamlit AppTest timeout)](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51344025084/job/158622364276). Each of the 13 new urgency protocol tests logged ok; the suite is not passed.
+- [RLS lab pass, ESTIBAQ_RLS_LAB_PASS](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51344025179/job/158622364248).
+- [Security](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51344025147/job/158622363650): static no findings; dependency audit still failed Pillow 13.0.0 CVE-2026-137940. Upstream latest GitHub release remains 13.0.0 and 13.1.0 release-tag lookup is 404 at this check. No suppression or security acceptance.
+- [Browser run](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51344025215) still in progress at capture.
+
+Corrective commit adjusts only functional preview test timeout (3 to 10 seconds per script), not assertions, test count, retries or application performance requirements. Exact new candidate runs are mandatory. Independent pairs and human urgency cases unchanged; no decision to replace or deploy.
