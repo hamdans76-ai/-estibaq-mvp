@@ -1,0 +1,21 @@
+{
+  "python": "3.12.16",
+  "platform": "Linux",
+  "matrix": {
+    "synthetic": true,
+    "tenants": 16,
+    "executed_requests": 128,
+    "matching_full_response_pairs": 64,
+    "matching_audit_pairs": 64,
+    "matching_encoder_call_pairs": 32,
+    "unrelated_rows_added": 10081,
+    "unrelated_documents_added": 32,
+    "unexpected_differences": 0,
+    "wall_ms_by_world": [
+      59.707,
+      56.679
+    ],
+    "mock_encoder": true,
+    "production_isolation_established": false
+  }
+}

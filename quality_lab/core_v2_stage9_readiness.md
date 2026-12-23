@@ -127,3 +127,12 @@ The [concurrent multi-tenant report](core_v2_multitenant_report.md) documents re
 - [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51333436022/job/158586218795): static no findings, dependency audit failed on Pillow 13.0.0 CVE-2026-137940. No suppression. Historical exact candidate, not coordinator commit evidence.
 
 New [bounded pilot coordinator](core_v2_coordinator_report.md) addresses shared-head contention with actual local scoped admission and external checkpoint settlement. Does not establish production availability, distributed coordination or real IAM. Keep external gates open; no production or paid service.
+
+
+## Verified bounded coordinator candidate (4f6fc92e389241e90f2836c6908187c9c514f5f0)
+- [821 regression executions in 16.181 s, OK](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51334932537/job/158591302966).
+- [Chromium desktop/mobile Stage H pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51334932640/job/158591303808).
+- [Isolated PostgreSQL RLS pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51334932653/job/158591303437).
+- [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51334932573/job/158591303612): static no findings, dependency audit failed on Pillow 13.0.0 CVE-2026-137940. No suppression. Historical exact-candidate result, not new scoped-feed evidence.
+
+New [exact-scope pipeline feed](core_v2_scoped_pipeline_report.md) closes demonstrated response-count leakage in the opt-in synthetic path. Direct old engine/API remain unchanged. No timing/production isolation or new BGE accuracy claim; real IAM, protected provider, data governance, external sample, dependency and release gates remain.
