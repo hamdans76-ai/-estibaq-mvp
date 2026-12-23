@@ -34,3 +34,19 @@ Full repository regression/security/browser results for the implementing commit 
 ## Next
 
 Prepare a synthetic pilot intake/operational checklist and UI preview with blocked/missing states; verify institutional authorization and privacy configuration in isolation. Plan actual four-week baseline and comparable four-week collection only after explicit field-pilot authorization; require sampling-frame verification, unique transaction-level counts, consent/rights and bias/power assessment. No client data or real field collection yet.
+
+
+## Verified CI for Stage H measurement implementation (450ea0329f87712b1c18e5d6bfc5a39fc07541db)
+
+- [Regression](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51301367021/job/158476989948): 651 test executions in 7.213 seconds, OK; compileall and challenge job passed.
+- [Browser](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51301367019/job/158476989942): existing integrated preview passed at 1280x800 and 390x844. This run preceded the new Stage H standalone UI.
+- [Security](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51301367058/job/158476990125): Bandit zero findings, dependency audit failed for Pillow 13.0.0 CVE-2026-137940. No fix was listed, no suppression.
+- Stage 6, G, H accreditation not granted.
+
+## Stage H standalone Arabic pilot preview (2026-12-23)
+
+Added a separate local-only Streamlit preview (run from repository root using PYTHONPATH=. python -m streamlit run quality_lab/core_pilot_preview.py --server.address 127.0.0.1). Two isolated fictional sector scopes (retail delivery and government appointments) and seven deterministic states: complete, missing coverage, missing survey cell, ongoing second period, zero responses, contradictory denominator, denied analyst role. Reuses existing evaluate_pilot; no model or threshold change, no client upload, persistence, credentials or real field operation. Shows separate valid complaint exposure and survey availability; denies measurement for contradiction or missing authorization, omits prior aggregate output on switching to denied state. Shows 28-day periods, denominator/invitations/responses, satisfaction, conditional intervals and nonresponse bounds, within-stratum response gap, raw and fixed-mix changes, and non-interactive field authorization checklist with every gate open. Identical fabricated numerical conditions across the two sectors are demonstration inputs, not sector-specific real statistics.
+
+Local targeted verification: Python 3.12, 26 executions in 0.097s (17 existing pilot tests + 9 new demo/format/render-contract tests; fake output recorder covers all 14 combinations). Compileall passed. Actual Streamlit AppTest (3 added tests) and Playwright checks at 1280x800 and 390x844 were added to existing branch CI; pending execution for the implementing commit. No real browser or AppTest success claimed from local tests. No production access, paid service, real data, or field-pilot consent. Role check is synthetic, not actual institutional authentication.
+
+Next: verify new CI, then prepare authenticated institutional pilot intake and privacy/operational verification using only synthetic records and approved isolated resources. Keep release gates pending.

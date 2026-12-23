@@ -100,3 +100,7 @@ Continue independent work on the development branch while Stage 6 acceptance rem
 
 ## Stage H continuation: synthetic pilot measurement (2026-12-23)
 Implement a one-service two-adjacent-28-day protocol with predeclared transaction-level aggregate strata, reconciled daily invitation/response/CSAT and transaction/exposure counts, missing/duplicate data gates, response gaps, conditional Wilson intervals, nonresponse identification bounds and baseline eligible-mix standardization. Reuse G coverage and exposure functions; synthetic and exact tenant/service/channel only. No field data, external authentication, causal or representative sample claim, or approval. See core_v2_stage8_report.md for targeted local verification and limitations.
+
+
+## Stage H continuation: standalone synthetic pilot UI
+Add isolated Arabic Streamlit preview for two fabricated sector scopes and seven data/authorization states, consume the existing pilot measurement, show availability, uncertainty and composition diagnostics, and keep a non-interactive field gate checklist. Add local pure/contract tests, actual Streamlit AppTest and Chromium desktop/mobile checks to the existing branch CI. No uploads, production, real auth or deployment; actual consent and authorization are external. See core_v2_stage8_report.md.

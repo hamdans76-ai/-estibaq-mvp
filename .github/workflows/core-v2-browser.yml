@@ -105,3 +105,51 @@ jobs:
                   page.close()
               browser.close()
           PY
+      - name: Stage H institutional pilot preview
+        run: |
+          PYTHONPATH=. python -m streamlit run quality_lab/core_pilot_preview.py --server.headless true --server.address 127.0.0.1 --server.port 8502 > /tmp/estibaq-pilot.log 2>&1 &
+          pilot_pid=$!
+          trap 'kill "$pilot_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8502/_stcore/health; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8502/_stcore/health
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright, expect
+          def select(page, index, label):
+              page.get_by_role("combobox").nth(index).click()
+              page.get_by_role("option", name=label, exact=True).click()
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              for width,height in [(1280,800),(390,844)]:
+                  page=browser.new_page(viewport={"width":width,"height":height})
+                  page.goto("http://127.0.0.1:8502")
+                  expect(page.get_by_role("heading",name="استباق | التجربة المؤسسية")).to_be_visible(timeout=30000)
+                  expect(page.get_by_text("المقارنة النهائية غير متاحة",exact=True)).to_be_visible()
+                  expect(page.get_by_text("أيام التغطية المكتملة: 27/28",exact=True)).to_be_visible()
+                  select(page,0,"القطاع الحكومي")
+                  expect(page.get_by_text("خدمة المواعيد | 28 يومًا + 28 يومًا",exact=True)).to_be_visible()
+                  select(page,1,"تغطية مكتملة")
+                  expect(page.get_by_text("التغير بعد تثبيت مزيج المعاملات: 0.00 نقطة مئوية",exact=True)).to_be_visible()
+                  expect(page.get_by_text("تغير الرضا لدى المستجيبين: -33.33 نقطة مئوية",exact=True)).to_be_visible()
+                  assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+                  select(page,1,"خلية استبيان مفقودة")
+                  expect(page.get_by_text("خلايا الاستبيان المفقودة: 1",exact=True)).to_be_visible()
+                  expect(page.get_by_text("المقارنة النهائية غير متاحة",exact=True)).to_be_visible()
+                  select(page,1,"الفترة الثانية قيد الجمع")
+                  expect(page.get_by_text("الفترة لم تكتمل",exact=True)).to_be_visible()
+                  select(page,1,"لا استجابات صالحة")
+                  expect(page.get_by_text("الرضا لدى المستجيبين: غير متاح",exact=True)).to_have_count(2)
+                  select(page,1,"تعارض في المقامات")
+                  expect(page.get_by_text("القياس محظور: تعارض المقامات",exact=True)).to_be_visible()
+                  expect(page.get_by_role("heading",name="مقارنة الفترتين",exact=True)).to_have_count(0)
+                  select(page,1,"صلاحية العرض غير كافية")
+                  expect(page.get_by_text("الوصول محظور: صلاحية المحلل مطلوبة",exact=True)).to_be_visible()
+                  expect(page.get_by_role("heading",name="الفترة الأولى",exact=True)).to_have_count(0)
+                  expect(page.get_by_text("الجاهزية الميدانية والاعتماد النهائي غير معتمدين",exact=True)).to_be_visible()
+                  assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+                  print(f"Stage H pilot scenarios passed {width}x{height}")
+                  page.close()
+              browser.close()
+          PY
