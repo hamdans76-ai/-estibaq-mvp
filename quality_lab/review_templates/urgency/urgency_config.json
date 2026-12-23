@@ -1,0 +1,9 @@
+{
+  "tenant": "",
+  "steward_id": "",
+  "reviewer_ids": ["", ""],
+  "adjudicator_id": "",
+  "model_author_ids": [""],
+  "evidence_kind": "human_submission_unverified",
+  "independent_human_synthetic_only": true
+}

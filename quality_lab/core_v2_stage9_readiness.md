@@ -154,3 +154,12 @@ New [engine transition/rollback-view review](core_v2_engine_transition_ar.md) de
 - [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51338747095/job/158604288752): static no findings, dependency audit failed on Pillow 13.0.0 CVE-2026-137940. No suppression. Historical exact-candidate evidence only.
 
 User agreed to gradual integration within existing laboratory/no-production constraints. [Phase 1 normalized legacy + text parallel adapter](core_v2_gradual_integration_ar.md) protects lab individual warning flags without treating group review as a replacement; actual GPT inference, production notifications and real IAM/data are untested. External gates and separate explicit production decision remain open.
+
+
+## Verified gradual-integration phase 1 candidate (c6ba77ef389e63db03a8d77d7e906a79335f11b4)
+- [863 regression executions in 12.070 s, OK](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51340337930/job/158609688556).
+- [Chromium desktop/mobile Stage H pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51340337856/job/158609687541).
+- [Isolated PostgreSQL RLS pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51340337880/job/158609688120).
+- [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51340337842/job/158609687702): static no findings, dependency audit failed on Pillow 13.0.0 CVE-2026-137940. No suppression. Historical exact-candidate evidence only.
+
+Added [individual urgency human evaluation protocol and empty packets](review_templates/urgency/README.md), 13 new and 82 total targeted local software tests passed; no independent labels or true legacy inference, no BGE-M3 evidence, no real field or production assessment. Proposed thresholds require external validation and separate approval. Same four mandatory existing release checks remain required for this new candidate. Preserve before/during/after review reminders and no switch.
