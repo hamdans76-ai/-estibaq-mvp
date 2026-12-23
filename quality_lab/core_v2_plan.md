@@ -104,3 +104,7 @@ Implement a one-service two-adjacent-28-day protocol with predeclared transactio
 
 ## Stage H continuation: standalone synthetic pilot UI
 Add isolated Arabic Streamlit preview for two fabricated sector scopes and seven data/authorization states, consume the existing pilot measurement, show availability, uncertainty and composition diagnostics, and keep a non-interactive field gate checklist. Add local pure/contract tests, actual Streamlit AppTest and Chromium desktop/mobile checks to the existing branch CI. No uploads, production, real auth or deployment; actual consent and authorization are external. See core_v2_stage8_report.md.
+
+
+## Stage H continuation: scoped pilot access and privacy boundary
+Reuse membership resolver and evaluate_pilot through explicit trusted registry and one current purpose-bound grant; bind exact immutable plan fields and revision, reject disabled/mismatched/expired/revoked/ambiguous authorization before reading the scoped aggregate provider, fail closed on foreign/non-synthetic/oversized/out-of-period provider data. Audit pseudonymous attempt/authorization/outcome without raw identifiers or payload. Fail delivery on audit failure. Connect standalone synthetic preview to the lab boundary with fictional records and ephemeral key; no real auth, credentials, storage, external consent or production. See core_v2_stage8_report.md.

@@ -1,9 +1,12 @@
 """Fabricated Stage H scenarios; no real tenant, upload, storage or network."""
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
+from secrets import token_bytes
 
 from quality_lab.core_coverage_ledger import DailyEvidence, MetricEvidence, DEFINITIONS
-from quality_lab.core_pilot import DAYS, PilotPlan, SurveyDay, evaluate_pilot
+from quality_lab.core_pilot import DAYS, PilotPlan, SurveyDay
+from quality_lab.core_membership import Membership
+from quality_lab.core_pilot_access import PilotEntry, PilotGrant, PilotBatch, plan_binding, run_pilot_authorized
 from quality_lab.service_quality import Scope
 
 SECTORS = {
@@ -73,12 +76,28 @@ def scenario(sector, state):
         coverage[-1] = replace(coverage[-1],transactions=101)
     elif state=="denied":
         roles = {"viewer"}
+    # The preview creates only fictional, server-owned identity and grants.
+    # No UI identity, token, password or real authorization is asserted.
+    now=datetime.combine(as_of,datetime.min.time(),timezone.utc)
+    principal="synthetic-analyst"
+    entry=PilotEntry("demo-"+sector,1,plan)
+    member=Membership(principal,plan.scope.tenant,frozenset(roles),now+timedelta(hours=1))
+    grant=PilotGrant(principal,entry.pilot_id,plan_binding(entry),
+                     now-timedelta(hours=1),now+timedelta(hours=1))
+    audit_events=[]
+    def read_aggregates(selected):
+        if selected!=entry:
+            raise ValueError("unexpected demo scope")
+        return PilotBatch(tuple(coverage),tuple(survey))
     try:
-        report = evaluate_pilot(plan,coverage,survey,as_of,tenant=plan.scope.tenant,roles=roles)
+        report=run_pilot_authorized(principal,entry.pilot_id,now,
+                   memberships=[member],registry=[entry],grants=[grant],
+                   read_aggregates=read_aggregates,audit_sink=audit_events.append,
+                   audit_key=token_bytes(32))
     except PermissionError:
         # Never include aggregate data, raw exceptions, or scope IDs for denied access.
         return {"status":"denied","report":None}
-    except ValueError:
+    except RuntimeError:
         # A known contradictory fixture is a blocked demonstration, not a report.
         if state!="inconsistent":
             raise
