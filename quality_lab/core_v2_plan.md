@@ -108,3 +108,7 @@ Add isolated Arabic Streamlit preview for two fabricated sector scopes and seven
 
 ## Stage H continuation: scoped pilot access and privacy boundary
 Reuse membership resolver and evaluate_pilot through explicit trusted registry and one current purpose-bound grant; bind exact immutable plan fields and revision, reject disabled/mismatched/expired/revoked/ambiguous authorization before reading the scoped aggregate provider, fail closed on foreign/non-synthetic/oversized/out-of-period provider data. Audit pseudonymous attempt/authorization/outcome without raw identifiers or payload. Fail delivery on audit failure. Connect standalone synthetic preview to the lab boundary with fictional records and ephemeral key; no real auth, credentials, storage, external consent or production. See core_v2_stage8_report.md.
+
+
+## Stage H continuation: durable synthetic pilot journal
+Add a local bounded SQLite store for trusted fictional registry/membership/grant snapshots and pseudonymous access events using existing AuditChain, domain-separated store keys, external trusted checkpoint, writer-transaction serialization of revocation and authorized aggregate read, fail-closed stale/tamper/truncation/wrong-key detection and actual subprocess interruption tests. Config and access journal are synthetic only; audit attempts roll back on precommit crash, lost postcommit external head remains blocked. No real credential system, production, field data or automatic checkpoint adoption. See core_v2_stage8_report.md.
