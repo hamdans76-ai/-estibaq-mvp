@@ -11,10 +11,15 @@ import hashlib
 import json
 import re
 from pathlib import Path
+from quality_lab.core_urgency_protocol import (
+    POLICY as URGENCY_POLICY, DOMAINS, LABELS, MIN_COUNTS, MIN_PER_DOMAIN,
+    TOTAL_TARGET, MAX_CASES, LEGACY_MAIN, wilson_lower,
+)
 
 REPO="hamdans76-ai/-estibaq-mvp"
 BRANCH="feature/estibaq-ai-core-v2"
 SCHEMA="estibaq-readiness-capture-v1"
+SCHEMA_V2="estibaq-readiness-capture-v2"
 MAX_BYTES=256_000
 MAX_AGE=timedelta(hours=24)  # proposed conservative lab freshness policy
 SHA=re.compile(r"[0-9a-f]{40}\Z")
@@ -223,6 +228,101 @@ def _holdout(claim,candidate):
     return _gate("blocked","external_independent_provenance_and_acceptance_not_verified")
 
 
+
+def _urgency(claim,candidate,holdout):
+    """Check aggregate arithmetic and scope. Never certify humans or model origin."""
+    if claim is None:
+        return _gate("blocked","no_independent_urgency_evidence")
+    bad=_gate("blocked","unqualified_or_mismatched_urgency_metadata")
+    if type(claim) is not dict:
+        return bad
+    digests=("manifest_sha256","gold_sha256","prediction_sha256","aggregate_sha256",
+             "provenance_attestation_sha256")
+    if (set(claim)!={"candidate","legacy_sha","kind","evidence_kind","origin","aggregate",*digests}
+            or claim.get("candidate")!=candidate or claim.get("legacy_sha")!=LEGACY_MAIN
+            or claim.get("kind")!="independent_individual_urgency_holdout"
+            or not all(_hex(claim.get(k),DIGEST) for k in digests)
+            or len({claim[k] for k in digests})!=len(digests)):
+        return bad
+    if claim["evidence_kind"]!="human_submission_unverified" or claim["origin"]!="external_capture_unverified":
+        return _gate("blocked","urgency_fixture_or_wrong_capture_kind")
+    if isinstance(holdout,dict) and {claim[k] for k in digests}&{
+            holdout.get(k) for k in digests if isinstance(holdout.get(k),str)}:
+        return _gate("blocked","semantic_and_urgency_artifacts_reused")
+    report=claim["aggregate"]
+    if (type(report) is not dict or set(report)!={
+            "policy","status","cases","gold_labels","label_counts_by_domain","reviewer_exact_agreement",
+            "composition_met","legacy_missing","legacy_warnings_suppressed","arms","diagnostic_floor_met",
+            "independent_identity_verified","production_switch_authorized","semantic_pair_credit"}
+            or capture_digest(report)!=claim["aggregate_sha256"]):
+        return bad
+    def counts(value,keys):
+        return (type(value) is dict and set(value)<=keys and
+                all(type(v) is int and v>=0 for v in value.values()))
+    n=report.get("cases")
+    labels=report.get("gold_labels")
+    strata=report.get("label_counts_by_domain")
+    if (report.get("policy")!=URGENCY_POLICY or not _positive_int(n) or n>MAX_CASES
+            or not counts(labels,LABELS) or sum(labels.values())!=n
+            or type(strata) is not dict or set(strata)!=DOMAINS
+            or any(not counts(v,LABELS) for v in strata.values())
+            or any(sum(v.get(k,0) for v in strata.values())!=labels.get(k,0) for k in LABELS)
+            or report.get("independent_identity_verified") is not False
+            or report.get("production_switch_authorized") is not False
+            or type(report.get("semantic_pair_credit")) is not int or report["semantic_pair_credit"]!=0):
+        return bad
+    agree=report.get("reviewer_exact_agreement")
+    if type(agree) not in (int,float) or not 0<=agree<=1 or abs(agree*n-round(agree*n))>1e-8:
+        return bad
+    composition=(n>=TOTAL_TARGET and all(labels.get(k,0)>=v for k,v in MIN_COUNTS.items())
+                 and all(all(s.get(k,0)>=v for k,v in MIN_PER_DOMAIN.items()) for s in strata.values()))
+    arms=report.get("arms")
+    if type(arms) is not dict or set(arms)!={"legacy","text","parallel"}:
+        return bad
+    u,r,q=(labels.get(k,0) for k in ("urgent_review","routine_review","uncertain"))
+    fields={"urgent","routine","uncertain","tp","urgent_missed","urgent_abstained","fp","tn",
+            "routine_abstained","uncertain_flags","uncertain_abstained","uncertain_unflagged"}
+    metric_fields={"precision","recall","recall_wilson_lower95","routine_flag_rate","definite_coverage"}
+    for arm in arms.values():
+        if (type(arm) is not dict or set(arm)!=fields|metric_fields
+                or any(type(arm.get(k)) is not int or arm[k]<0 for k in fields)):
+            return bad
+        if (arm["urgent"]!=u or arm["routine"]!=r or arm["uncertain"]!=q
+                or arm["tp"]+arm["urgent_missed"]!=u or arm["urgent_abstained"]>arm["urgent_missed"]
+                or arm["fp"]+arm["tn"]+arm["routine_abstained"]!=r
+                or arm["uncertain_flags"]+arm["uncertain_abstained"]+arm["uncertain_unflagged"]!=q):
+            return bad
+        tp,fp=arm["tp"],arm["fp"]
+        metrics=dict(precision=tp/(tp+fp) if tp+fp else None,
+                     recall=tp/u if u else None,recall_wilson_lower95=wilson_lower(tp,u),
+                     routine_flag_rate=fp/r if r else None,
+                     definite_coverage=(u+r-arm["urgent_abstained"]-arm["routine_abstained"])/(u+r)
+                                       if u+r else None)
+        if any((arm[k] is not None if v is None else
+                type(arm[k]) not in (float,int) or abs(arm[k]-v)>1e-12)
+               for k,v in metrics.items()):
+            return bad
+    old,new,parallel=(arms[k] for k in ("legacy","text","parallel"))
+    missing=sum(old[k] for k in ("urgent_abstained","routine_abstained","uncertain_abstained"))
+    if (type(report.get("legacy_missing")) is not int or report["legacy_missing"]!=missing
+            or type(report.get("legacy_warnings_suppressed")) is not int
+            or not 0<=report["legacy_warnings_suppressed"]<=old["tp"]+old["fp"]+old["uncertain_flags"]
+            or any(new[k]!=0 for k in ("urgent_abstained","routine_abstained","uncertain_abstained"))
+            or any(parallel[k]<max(old[k],new[k]) or parallel[k]>old[k]+new[k]
+                   for k in ("tp","fp","uncertain_flags"))
+            or any(parallel[k]>old[k] for k in ("urgent_abstained","routine_abstained","uncertain_abstained"))):
+        return bad
+    floor=(composition and missing==0 and report["legacy_warnings_suppressed"]==0
+           and parallel["tp"]/u>=.95 and wilson_lower(parallel["tp"],u)>=.90
+           and parallel["fp"]/r<=.20)
+    expected=("diagnostic_floor_met_external_verification_required" if floor else "diagnostic_floor_not_met")
+    if (report.get("composition_met") is not composition or report.get("diagnostic_floor_met") is not floor
+            or report.get("status")!=expected):
+        return bad
+    if not floor:
+        return _gate("blocked","urgency_diagnostic_threshold_not_met")
+    return _gate("blocked","external_urgency_provenance_capture_and_acceptance_not_verified")
+
 def assess(capture,*,candidate,pinned_digest,as_of):
     """Return diagnostic only. Invalid or stale capture raises, never passes."""
     if not _hex(candidate,SHA) or not _hex(pinned_digest,DIGEST):
@@ -236,8 +336,11 @@ def assess(capture,*,candidate,pinned_digest,as_of):
     if len(raw)>MAX_BYTES or hashlib.sha256(raw).hexdigest()!=pinned_digest:
         raise ValueError("untrusted or mismatched capture")
     capture=json.loads(raw)
-    if (set(capture)!={"schema","repository","branch","candidate","captured_at","runs","holdout"}
-            or capture["schema"]!=SCHEMA or capture["repository"]!=REPO or capture["branch"]!=BRANCH
+    fields={"schema","repository","branch","candidate","captured_at","runs","holdout"}
+    if capture.get("schema")==SCHEMA_V2:
+        fields.add("urgency")
+    if (set(capture)!=fields or capture["schema"] not in (SCHEMA,SCHEMA_V2)
+            or capture["repository"]!=REPO or capture["branch"]!=BRANCH
             or capture["candidate"]!=candidate or type(capture["runs"]) is not list
             or len(capture["runs"])>20 or not _fresh(_time(capture["captured_at"]),as_of)):
         raise ValueError("untrusted, stale or mismatched capture")
@@ -254,7 +357,9 @@ def assess(capture,*,candidate,pinned_digest,as_of):
     gates=_technical(capture,candidate,as_of)
     technical_complete=all(g["status"]=="passed" for g in gates.values())
     gates["independent_holdout"]=_holdout(capture["holdout"],candidate)
+    gates["independent_urgency"]=_urgency(capture.get("urgency"),candidate,capture["holdout"])
     for gate,reason in (
+        ("engine_contract_parity","actual_legacy_and_candidate_full_contract_and_rollback_not_verified"),
         ("institutional_authentication","external_identity_and_role_verification_pending"),
         ("operational_recovery","production_disaster_recovery_not_certified"),
         ("field_pilot","separate_field_authorization_and_actual_evidence_pending"),

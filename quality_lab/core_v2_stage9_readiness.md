@@ -172,3 +172,12 @@ Added [individual urgency human evaluation protocol and empty packets](review_te
 - [Browser run](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51344025215) still in progress at capture.
 
 Corrective commit adjusts only functional preview test timeout (3 to 10 seconds per script), not assertions, test count, retries or application performance requirements. Exact new candidate runs are mandatory. Independent pairs and human urgency cases unchanged; no decision to replace or deploy.
+
+
+## Verified corrective candidate cdba2d7537ba7842d1ec5ccf33f1734833d5cc9e
+- [876 regression tests in 38.121 s; OK](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51344697069/job/158624629040).
+- [Stage H Chromium desktop/mobile pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51344697018/job/158624628408).
+- [Isolated PostgreSQL RLS pass](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51344697042/job/158624628191).
+- [Security job](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51344697180/job/158624629504): zero static findings, dependency audit failed (one reported Pillow 13.0.0 CVE-2026-137940).
+
+Normalized actual GitHub capture [cdba2d75.json](release_evidence/cdba2d75.json), canonical SHA-256 fbcaae1e785c624004bf0abeb5271ed547ef8a7eb121ce6dfff00aaf9110e0da. Historical exact-candidate only. New v2 schema includes separate `urgency` claim (null in this capture); v1 historical schema remains readable, always blocked on absent urgency. Arithmetic and provenance metadata checks cannot authenticate humans or real inference. Four technical gates passed, dependency blocked; separate independent BGE pairs, individual urgency cases, full legacy parity/rollback and existing external release gates blocked. 10 new and 46 targeted local tests passed; no new model measurement or release decision. Next candidate requires own full CI.
