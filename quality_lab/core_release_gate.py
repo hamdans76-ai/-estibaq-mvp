@@ -21,6 +21,7 @@ BRANCH="feature/estibaq-ai-core-v2"
 SCHEMA="estibaq-readiness-capture-v1"
 SCHEMA_V2="estibaq-readiness-capture-v2"
 SCHEMA_V3="estibaq-readiness-capture-v3"
+SCHEMA_V4="estibaq-readiness-capture-v4"
 MAX_BYTES=256_000
 MAX_AGE=timedelta(hours=24)  # proposed conservative lab freshness policy
 SHA=re.compile(r"[0-9a-f]{40}\Z")
@@ -39,6 +40,63 @@ WORKFLOWS={
     "rls":(".github/workflows/core-v2-rls-lab.yml","Estibaq V2 RLS lab","rls",
            ("Run psql -h 127.0.0.1 -U postgres -d estibaq_lab -f quality_lab/core_rls_lab.sql",)),
 }
+
+
+# Exact identities of the audited local switch/checkpoint suite, not an
+# assertion that the real hosted legacy/candidate models were exercised.
+LOCAL_INTEGRATION_TESTS=frozenset({
+    "test_core_review_policy_store.PolicyStoreTests.test_authentic_old_file_cannot_replay_against_latest_pin",
+    "test_core_review_policy_store.PolicyStoreTests.test_external_change_during_provider_denies_delivery",
+    "test_core_review_policy_store.PolicyStoreTests.test_failure_after_replace_requires_operator_recovery",
+    "test_core_review_policy_store.PolicyStoreTests.test_failure_before_write_preserves_prior_state",
+    "test_core_review_policy_store.PolicyStoreTests.test_missing_file_and_symlink_fail_closed",
+    "test_core_review_policy_store.PolicyStoreTests.test_provisioning_does_not_overwrite",
+    "test_core_review_policy_store.PolicyStoreTests.test_restart_preserves_legacy_and_monotonic_rollback",
+    "test_core_review_policy_store.PolicyStoreTests.test_separate_python_process_loads_state",
+    "test_core_review_policy_store.PolicyStoreTests.test_stale_pin_and_missing_pin_cannot_start",
+    "test_core_review_policy_store.PolicyStoreTests.test_stale_writer_and_http_fail_before_provider",
+    "test_core_review_policy_store.PolicyStoreTests.test_tampering_even_with_new_untrusted_digest",
+    "test_core_review_policy_store.PolicyStoreTests.test_wrong_key_and_scope_binding_rejected",
+    "test_core_review_recovery.RecoveryTests.test_actual_process_exit_after_policy_replace_finalizes_prepared",
+    "test_core_review_recovery.RecoveryTests.test_actual_process_exit_before_policy_replace_aborts_prepared",
+    "test_core_review_recovery.RecoveryTests.test_authentic_old_policy_or_anchor_alone_cannot_replay",
+    "test_core_review_recovery.RecoveryTests.test_cooperating_writer_cannot_commit_during_final_delivery",
+    "test_core_review_recovery.RecoveryTests.test_explicit_missing_file_restore_only_from_settled_checkpoint",
+    "test_core_review_recovery.RecoveryTests.test_failed_return_after_finalize_recovers_latest",
+    "test_core_review_recovery.RecoveryTests.test_missing_checkpoint_cannot_adopt_authentic_policy",
+    "test_core_review_recovery.RecoveryTests.test_normal_switch_and_revision_preserved_on_restart",
+    "test_core_review_recovery.RecoveryTests.test_pending_missing_policy_never_guesses",
+    "test_core_review_recovery.RecoveryTests.test_provision_failure_requires_explicit_restore_and_no_overwrite",
+    "test_core_review_recovery.RecoveryTests.test_stale_writer_and_change_during_read_fail_closed",
+    "test_core_review_recovery.RecoveryTests.test_symlinked_anchor_cannot_be_recovered",
+    "test_core_review_recovery.RecoveryTests.test_tampered_anchor_rejected_even_when_policy_authentic",
+    "test_core_review_recovery.RecoveryTests.test_tampered_policy_not_overwritten_by_recovery",
+    "test_core_review_recovery.RecoveryTests.test_wrong_key_scope_and_directory_not_accepted",
+    "test_core_risk_runtime.RiskRuntimeTests.test_actual_invocations_and_results_before_parallel_candidate_rollback",
+    "test_core_risk_runtime.RiskRuntimeTests.test_candidate_failure_no_silent_fallback_then_explicit_rollback",
+    "test_core_risk_runtime.RiskRuntimeTests.test_candidate_only_preserves_individual_warning_and_unknown",
+    "test_core_risk_runtime.RiskRuntimeTests.test_degraded_shadow_invalidates_previous_ready_result",
+    "test_core_risk_runtime.RiskRuntimeTests.test_direct_promotion_and_promotion_without_shadow_rejected",
+    "test_core_risk_runtime.RiskRuntimeTests.test_durable_switch_restart_and_explicit_rollback",
+    "test_core_risk_runtime.RiskRuntimeTests.test_failed_synchronous_delivery_does_not_qualify_shadow",
+    "test_core_risk_runtime.RiskRuntimeTests.test_foreign_provider_mixed_row_rejected_before_both_engines",
+    "test_core_risk_runtime.RiskRuntimeTests.test_http_client_cannot_choose_mode_or_trigger_transition",
+    "test_core_risk_runtime.RiskRuntimeTests.test_incomplete_or_empty_legacy_snapshot_does_not_qualify_shadow",
+    "test_core_risk_runtime.RiskRuntimeTests.test_inflight_configuration_change_and_revoked_session_reject_delivery",
+    "test_core_risk_runtime.RiskRuntimeTests.test_invalid_timestamp_cannot_be_bypassed_by_rollback",
+    "test_core_risk_runtime.RiskRuntimeTests.test_legacy_failure_in_shadow_does_not_silently_use_candidate",
+    "test_core_risk_runtime.RiskRuntimeTests.test_no_raw_data_or_production_flags_in_any_mode",
+    "test_core_risk_runtime.RiskRuntimeTests.test_scope_denial_prevents_engine_and_provider_invocation",
+    "test_core_risk_runtime.RiskRuntimeTests.test_shadow_eligibility_must_be_reestablished_after_restart",
+    "test_core_risk_runtime.RiskRuntimeTests.test_shadow_failure_keeps_known_warning_and_blocks_switch",
+    "test_core_risk_runtime.RiskRuntimeTests.test_view_gateway_cannot_use_actual_risk_modes",
+})
+LOCAL_TEST_PREFIXES=frozenset({
+    "test_core_review_policy_store.PolicyStoreTests",
+    "test_core_review_recovery.RecoveryTests",
+    "test_core_risk_runtime.RiskRuntimeTests",
+})
+LOCAL_ID=re.compile(r"[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*\.test_[A-Za-z0-9_]+\Z")
 
 
 def _canonical(value):
@@ -99,7 +157,7 @@ def _validate_workflow(capture,key,candidate,as_of):
                     "Run pip install pip-audit==2.10.1 bandit==1.9.4"),
         "rls":(),
     }[key]
-    if key=="security" and capture.get("schema")==SCHEMA_V3:
+    if key=="security" and capture.get("schema") in (SCHEMA_V3,SCHEMA_V4):
         setup+=("Run python -m venv /tmp/estibaq-audit",
                 "Upgrade isolated audit environment installers",
                 "Enumerate every installed runtime dependency including installer tools",
@@ -191,6 +249,56 @@ def _complete_audit_coverage(log):
     return coverage
 
 
+def _local_integration(log,rid,jid):
+    """Check distinct named successful executions against a frozen suite contract.
+
+    The actual raw log digest and capture must be obtained independently by the
+    reviewer. This checks normalized log structure, not provenance or code truth.
+    """
+    denied=_gate("blocked","named_local_integration_evidence_incomplete",rid,jid)
+    rows=log.get("local_integration_tests")
+    if (not _hex(log.get("regression_log_sha256"),DIGEST) or type(rows) is not list
+            or not _positive_int(log.get("test_executions"))
+            or not len(LOCAL_INTEGRATION_TESTS)<=len(rows)<=min(250,log["test_executions"])):
+        return denied
+    observed=set()
+    for row in rows:
+        if (type(row) is not dict or set(row)!={"id","status"} or row["status"]!="ok"
+                or not isinstance(row["id"],str) or LOCAL_ID.fullmatch(row["id"]) is None
+                or row["id"].rsplit(".",1)[0] not in LOCAL_TEST_PREFIXES
+                or row["id"] in observed):
+            return denied
+        observed.add(row["id"])
+    if not LOCAL_INTEGRATION_TESTS<=observed:
+        return denied
+    result=_gate("passed","reported_named_local_switch_checkpoint_tests",rid,jid)
+    result["required_test_count"]=len(LOCAL_INTEGRATION_TESTS)
+    result["named_test_executions"]=len(observed)
+    result["regression_log_sha256"]=log["regression_log_sha256"]
+    return result
+
+
+def _local_learning(log,rid,jid):
+    """Require a bounded fixture report and evidence the active model stayed put."""
+    denied=_gate("blocked","local_learning_fixture_evidence_incomplete",rid,jid)
+    fixture=log.get("fixture_learning")
+    if (not _hex(log.get("regression_log_sha256"),DIGEST) or type(fixture) is not dict
+            or set(fixture)!={"active_unchanged","baseline","candidate","holdout_rows","status","train_rows"}
+            or fixture["active_unchanged"] is not True or fixture["status"]!="pending_human_review"
+            or any(not _positive_int(fixture[k]) or fixture[k]>10000
+                   for k in ("train_rows","holdout_rows"))):
+        return denied
+    for arm in ("baseline","candidate"):
+        metrics=fixture[arm]
+        if (type(metrics) is not dict or set(metrics)!={"macro_f1","negative_recall"}
+                or any(type(v) not in (int,float) or not 0<=v<=1 for v in metrics.values())):
+            return denied
+    result=_gate("passed","reported_fixture_learning_active_unchanged_pending_human_review",rid,jid)
+    result.update(fixture_only=True,train_rows=fixture["train_rows"],holdout_rows=fixture["holdout_rows"],
+                  baseline=fixture["baseline"],candidate=fixture["candidate"],active_unchanged=True)
+    return result
+
+
 def _technical(capture,candidate,as_of):
     gates={}
     for key in WORKFLOWS:
@@ -203,6 +311,9 @@ def _technical(capture,candidate,as_of):
                 gates[key]=error
                 if key=="rls":
                     gates["exact_scope_rls"]=dict(error)
+                if key=="regression":
+                    gates["local_integration_switch"]=dict(error)
+                    gates["local_learning_fixture"]=dict(error)
             continue
         r,j,steps,log=checked
         rid,jid=r["id"],j["id"]
@@ -213,6 +324,13 @@ def _technical(capture,candidate,as_of):
             if ok:
                 gate["test_executions"]=log["test_executions"]
             gates[key]=gate
+            if capture.get("schema")==SCHEMA_V4 and ok:
+                gates["local_integration_switch"]=_local_integration(log,rid,jid)
+                gates["local_learning_fixture"]=_local_learning(log,rid,jid)
+            else:
+                reason="v4_named_fixture_evidence_required" if ok else "regression_evidence_incomplete"
+                gates["local_integration_switch"]=_gate("blocked",reason,rid,jid)
+                gates["local_learning_fixture"]=_gate("blocked",reason,rid,jid)
         elif key=="browser":
             ok=log.get("stage_h_viewports")==["1280x800","390x844"]
             gates[key]=_gate("passed" if ok else "blocked",
@@ -221,7 +339,7 @@ def _technical(capture,candidate,as_of):
             ok=log.get("rls_lab_pass") is True
             gates[key]=_gate("passed" if ok else "blocked",
                              "reported_isolated_rls_pass" if ok else "missing_rls_log_marker",rid,jid)
-            exact=(capture.get("schema")==SCHEMA_V3 and ok
+            exact=(capture.get("schema") in (SCHEMA_V3,SCHEMA_V4) and ok
                    and log.get("exact_scope_rls_pass") is True
                    and log.get("rollback_completed") is True)
             gates["exact_scope_rls"]=_gate("passed" if exact else "blocked",
@@ -230,7 +348,7 @@ def _technical(capture,candidate,as_of):
         else:
             static=(steps["Static code audit"]=="success" and
                     type(log.get("static_findings")) is int and log["static_findings"]==0)
-            coverage=_complete_audit_coverage(log) if capture.get("schema")==SCHEMA_V3 else None
+            coverage=_complete_audit_coverage(log) if capture.get("schema") in (SCHEMA_V3,SCHEMA_V4) else None
             dep=(steps["Dependency vulnerability audit"]=="success" and coverage is not None
                  and log["dependency_findings"]==0)
             gates["static_analysis"]=_gate("passed" if static else "blocked",
@@ -380,9 +498,9 @@ def assess(capture,*,candidate,pinned_digest,as_of):
         raise ValueError("untrusted or mismatched capture")
     capture=json.loads(raw)
     fields={"schema","repository","branch","candidate","captured_at","runs","holdout"}
-    if capture.get("schema") in (SCHEMA_V2,SCHEMA_V3):
+    if capture.get("schema") in (SCHEMA_V2,SCHEMA_V3,SCHEMA_V4):
         fields.add("urgency")
-    if (set(capture)!=fields or capture["schema"] not in (SCHEMA,SCHEMA_V2,SCHEMA_V3)
+    if (set(capture)!=fields or capture["schema"] not in (SCHEMA,SCHEMA_V2,SCHEMA_V3,SCHEMA_V4)
             or capture["repository"]!=REPO or capture["branch"]!=BRANCH
             or capture["candidate"]!=candidate or type(capture["runs"]) is not list
             or len(capture["runs"])>20 or not _fresh(_time(capture["captured_at"]),as_of)):
@@ -398,7 +516,12 @@ def assess(capture,*,candidate,pinned_digest,as_of):
     if len(set(ids))!=len(ids) or len(set(job_ids))!=len(job_ids):
         raise ValueError("duplicate run or job identity")
     gates=_technical(capture,candidate,as_of)
-    technical_complete=all(g["status"]=="passed" for g in gates.values())
+    # Preserve historical v1-v3 technical semantics, not current integration
+    # readiness. V4 requires explicit named executions and learning evidence.
+    lab_keys={"local_integration_switch","local_learning_fixture"}
+    lab_complete=all(gates[k]["status"]=="passed" for k in lab_keys)
+    technical_complete=all(g["status"]=="passed" for k,g in gates.items()
+                           if capture["schema"]==SCHEMA_V4 or k not in lab_keys)
     gates["independent_holdout"]=_holdout(capture["holdout"],candidate)
     gates["independent_urgency"]=_urgency(capture.get("urgency"),candidate,capture["holdout"])
     for gate,reason in (
@@ -412,6 +535,7 @@ def assess(capture,*,candidate,pinned_digest,as_of):
         gates[gate]=_gate("blocked",reason)
     return dict(candidate=candidate,capture_sha256=pinned_digest,
                 status="not_release_ready",technical_evidence_complete=technical_complete,
+                local_lab_evidence_complete=lab_complete,
                 release_authorized=False,commercial_readiness_established=False,gates=gates)
 
 

@@ -1,0 +1,579 @@
+{
+  "schema": "estibaq-readiness-capture-v4",
+  "repository": "hamdans76-ai/-estibaq-mvp",
+  "branch": "feature/estibaq-ai-core-v2",
+  "candidate": "7ebdd33b0c6d3f8f6adcf84b0b6f28996940c6b5",
+  "captured_at": "2026-12-24T10:23:58.302Z",
+  "runs": [
+    {
+      "id": 51564023818,
+      "path": ".github/workflows/core-v2-rls-lab.yml",
+      "name": "Estibaq V2 RLS lab",
+      "head_sha": "7ebdd33b0c6d3f8f6adcf84b0b6f28996940c6b5",
+      "head_branch": "feature/estibaq-ai-core-v2",
+      "event": "push",
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "run_started_at": "2026-12-24T10:18:10Z",
+      "updated_at": "2026-12-24T10:18:38Z",
+      "repository": "hamdans76-ai/-estibaq-mvp",
+      "head_repository": "hamdans76-ai/-estibaq-mvp",
+      "total_jobs": 1,
+      "jobs": [
+        {
+          "id": 159365984884,
+          "name": "rls",
+          "run_id": 51564023818,
+          "run_attempt": 1,
+          "head_sha": "7ebdd33b0c6d3f8f6adcf84b0b6f28996940c6b5",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-24T10:18:17Z",
+          "completed_at": "2026-12-24T10:18:38Z",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Initialize containers",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run psql -h 127.0.0.1 -U postgres -d estibaq_lab -f quality_lab/core_rls_lab.sql",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Stop containers",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ],
+          "log_summary": {
+            "rls_lab_pass": true,
+            "exact_scope_rls_pass": true,
+            "rollback_completed": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 51564023863,
+      "path": ".github/workflows/core-v2-security-audit.yml",
+      "name": "Estibaq V2 security audit",
+      "head_sha": "7ebdd33b0c6d3f8f6adcf84b0b6f28996940c6b5",
+      "head_branch": "feature/estibaq-ai-core-v2",
+      "event": "push",
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "failure",
+      "run_started_at": "2026-12-24T10:18:10Z",
+      "updated_at": "2026-12-24T10:19:09Z",
+      "repository": "hamdans76-ai/-estibaq-mvp",
+      "head_repository": "hamdans76-ai/-estibaq-mvp",
+      "total_jobs": 1,
+      "jobs": [
+        {
+          "id": 159365984651,
+          "name": "audit",
+          "run_id": 51564023863,
+          "run_attempt": 1,
+          "head_sha": "7ebdd33b0c6d3f8f6adcf84b0b6f28996940c6b5",
+          "status": "completed",
+          "conclusion": "failure",
+          "started_at": "2026-12-24T10:18:18Z",
+          "completed_at": "2026-12-24T10:19:08Z",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/setup-python@v5",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run python -m venv /tmp/estibaq-audit",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Upgrade isolated audit environment installers",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run /tmp/estibaq-audit/bin/pip install -r quality_lab/requirements-core-v2-lock.txt",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run /tmp/estibaq-audit/bin/pip freeze > /tmp/estibaq-resolved.txt",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run cat /tmp/estibaq-resolved.txt",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Enumerate every installed runtime dependency including installer tools",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run python -m pip install --upgrade 'pip==26.2' 'setuptools==84.1.0'",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pip install pip-audit==2.10.1 bandit==1.9.4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Dependency vulnerability audit",
+              "status": "completed",
+              "conclusion": "failure"
+            },
+            {
+              "name": "Static code audit",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/setup-python@v5",
+              "status": "completed",
+              "conclusion": "skipped"
+            },
+            {
+              "name": "Post Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ],
+          "log_summary": {
+            "dependency_findings": 1,
+            "dependency_vulnerability_ids": [
+              "CVE-2026-137940"
+            ],
+            "static_findings": 0,
+            "audit_coverage": {
+              "enumerated_packages": 76,
+              "audited_packages": 76,
+              "skipped_packages": 0,
+              "missing_packages": 0,
+              "unexpected_packages": 0,
+              "vulnerable_rows": 1,
+              "pip_check_ok": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 51564023820,
+      "path": ".github/workflows/core-v2-regression.yml",
+      "name": "Estibaq V2 regression",
+      "head_sha": "7ebdd33b0c6d3f8f6adcf84b0b6f28996940c6b5",
+      "head_branch": "feature/estibaq-ai-core-v2",
+      "event": "push",
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "run_started_at": "2026-12-24T10:18:10Z",
+      "updated_at": "2026-12-24T10:19:06Z",
+      "repository": "hamdans76-ai/-estibaq-mvp",
+      "head_repository": "hamdans76-ai/-estibaq-mvp",
+      "total_jobs": 1,
+      "jobs": [
+        {
+          "id": 159365984855,
+          "name": "regression",
+          "run_id": 51564023820,
+          "run_attempt": 1,
+          "head_sha": "7ebdd33b0c6d3f8f6adcf84b0b6f28996940c6b5",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-24T10:18:17Z",
+          "completed_at": "2026-12-24T10:19:05Z",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/setup-python@v5",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run python -m pip install -r quality_lab/requirements-core-v2-lock.txt",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run python -m unittest discover -v",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run python -m compileall -q quality_lab",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run python -m quality_lab.core_challenge_eval",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/setup-python@v5",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ],
+          "log_summary": {
+            "test_executions": 971,
+            "duration_seconds": 16.063,
+            "unittest_ok": true,
+            "local_integration_tests": [
+              {
+                "id": "test_core_review_policy_store.PolicyStoreTests.test_authentic_old_file_cannot_replay_against_latest_pin",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_policy_store.PolicyStoreTests.test_external_change_during_provider_denies_delivery",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_policy_store.PolicyStoreTests.test_failure_after_replace_requires_operator_recovery",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_policy_store.PolicyStoreTests.test_failure_before_write_preserves_prior_state",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_policy_store.PolicyStoreTests.test_missing_file_and_symlink_fail_closed",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_policy_store.PolicyStoreTests.test_provisioning_does_not_overwrite",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_policy_store.PolicyStoreTests.test_restart_preserves_legacy_and_monotonic_rollback",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_policy_store.PolicyStoreTests.test_separate_python_process_loads_state",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_policy_store.PolicyStoreTests.test_stale_pin_and_missing_pin_cannot_start",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_policy_store.PolicyStoreTests.test_stale_writer_and_http_fail_before_provider",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_policy_store.PolicyStoreTests.test_tampering_even_with_new_untrusted_digest",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_policy_store.PolicyStoreTests.test_wrong_key_and_scope_binding_rejected",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_recovery.RecoveryTests.test_actual_process_exit_after_policy_replace_finalizes_prepared",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_recovery.RecoveryTests.test_actual_process_exit_before_policy_replace_aborts_prepared",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_recovery.RecoveryTests.test_authentic_old_policy_or_anchor_alone_cannot_replay",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_recovery.RecoveryTests.test_cooperating_writer_cannot_commit_during_final_delivery",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_recovery.RecoveryTests.test_explicit_missing_file_restore_only_from_settled_checkpoint",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_recovery.RecoveryTests.test_failed_return_after_finalize_recovers_latest",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_recovery.RecoveryTests.test_missing_checkpoint_cannot_adopt_authentic_policy",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_recovery.RecoveryTests.test_normal_switch_and_revision_preserved_on_restart",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_recovery.RecoveryTests.test_pending_missing_policy_never_guesses",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_recovery.RecoveryTests.test_provision_failure_requires_explicit_restore_and_no_overwrite",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_recovery.RecoveryTests.test_stale_writer_and_change_during_read_fail_closed",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_recovery.RecoveryTests.test_symlinked_anchor_cannot_be_recovered",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_recovery.RecoveryTests.test_tampered_anchor_rejected_even_when_policy_authentic",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_recovery.RecoveryTests.test_tampered_policy_not_overwritten_by_recovery",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_review_recovery.RecoveryTests.test_wrong_key_scope_and_directory_not_accepted",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_actual_invocations_and_results_before_parallel_candidate_rollback",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_candidate_failure_no_silent_fallback_then_explicit_rollback",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_candidate_only_preserves_individual_warning_and_unknown",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_degraded_shadow_invalidates_previous_ready_result",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_direct_promotion_and_promotion_without_shadow_rejected",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_durable_switch_restart_and_explicit_rollback",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_failed_synchronous_delivery_does_not_qualify_shadow",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_foreign_provider_mixed_row_rejected_before_both_engines",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_http_client_cannot_choose_mode_or_trigger_transition",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_incomplete_or_empty_legacy_snapshot_does_not_qualify_shadow",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_inflight_configuration_change_and_revoked_session_reject_delivery",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_invalid_timestamp_cannot_be_bypassed_by_rollback",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_legacy_failure_in_shadow_does_not_silently_use_candidate",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_no_raw_data_or_production_flags_in_any_mode",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_scope_denial_prevents_engine_and_provider_invocation",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_shadow_eligibility_must_be_reestablished_after_restart",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_shadow_failure_keeps_known_warning_and_blocks_switch",
+                "status": "ok"
+              },
+              {
+                "id": "test_core_risk_runtime.RiskRuntimeTests.test_view_gateway_cannot_use_actual_risk_modes",
+                "status": "ok"
+              }
+            ],
+            "regression_log_sha256": "275f9f1c0003f6a21814455f7784060b0da6ce5a0c96a8d1beed390fa824bad3",
+            "fixture_learning": {
+              "active_unchanged": true,
+              "baseline": {
+                "macro_f1": 0.16666666666666666,
+                "negative_recall": 0
+              },
+              "candidate": {
+                "macro_f1": 1,
+                "negative_recall": 1
+              },
+              "holdout_rows": 3,
+              "status": "pending_human_review",
+              "train_rows": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 51564023892,
+      "path": ".github/workflows/core-v2-browser.yml",
+      "name": "Estibaq V2 browser",
+      "head_sha": "7ebdd33b0c6d3f8f6adcf84b0b6f28996940c6b5",
+      "head_branch": "feature/estibaq-ai-core-v2",
+      "event": "push",
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "run_started_at": "2026-12-24T10:18:10Z",
+      "updated_at": "2026-12-24T10:19:10Z",
+      "repository": "hamdans76-ai/-estibaq-mvp",
+      "head_repository": "hamdans76-ai/-estibaq-mvp",
+      "total_jobs": 1,
+      "jobs": [
+        {
+          "id": 159365985321,
+          "name": "browser",
+          "run_id": 51564023892,
+          "run_attempt": 1,
+          "head_sha": "7ebdd33b0c6d3f8f6adcf84b0b6f28996940c6b5",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-24T10:18:18Z",
+          "completed_at": "2026-12-24T10:19:10Z",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/setup-python@v5",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pip install streamlit playwright",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run python -m playwright install --with-deps chromium",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run PYTHONPATH=. python -m streamlit run quality_lab/core_pipeline_preview.py --server.headless true --server.address 127.0.0.1 > /tmp/estibaq.log 2>&1 &",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Stage H institutional pilot preview",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/setup-python@v5",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ],
+          "log_summary": {
+            "stage_h_viewports": [
+              "1280x800",
+              "390x844"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "holdout": null,
+  "urgency": null
+}

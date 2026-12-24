@@ -190,3 +190,24 @@ Normalized actual GitHub capture [cdba2d75.json](release_evidence/cdba2d75.json)
 - [Security](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51346391361/job/158630430030): static no findings; dependency audit failed on Pillow 13.0.0 CVE-2026-137940. Historical exact-candidate evidence only.
 
 New [private contract comparison](review_templates/contract/README.md) verifies input/versions/pins and shape for all eight fields and separates warning suppression from missing/invalid outputs; 10 new and 125 targeted local tests passed. Only fabricated fixture outputs were used, no actual GPT or candidate production-model capture. Literal equality is not accuracy and does not certify privacy, safe rollback or integration. `engine_contract_parity` stays blocked pending independent actual evidence, external review and separate authorization. No production changes, external sample credit or paid usage. Exact new candidate CI still required.
+
+ 
+## Phase 9 / local integration review handoff — 24 December 2026
+
+Exact candidate `7ebdd33b0c6d3f8f6adcf84b0b6f28996940c6b5` only. [Normalized v4 evidence](release_evidence/7ebdd33b.json), captured 2026-12-24T10:23:58.302Z, canonical digest `3270a0acda671bad03e459979a922e42c1a6fe5d2685121033896a1734527e52`. A repository copy and checksum are not independent attestation; reviewers must obtain logs and retain trusted digests independently. Results below concern this candidate, not the later evidence-validator commit.
+
+| Evidence | Observed result | Disposition |
+|---|---|---|
+| [Regression](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51564023820/job/159365984855) | 971 test executions, 16.063 s, OK | Passed |
+| Named tests in same regression log | 12 pinned policy, 15 recovery, 18 risk runtime = 45 distinct named successful executions | Local integration pass only |
+| [Browser](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51564023892/job/159365985321) | Chromium 1280x800 and 390x844 | Passed in pilot preview |
+| [PostgreSQL](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51564023818/job/159365984884) | ESTIBAQ_RLS_LAB_PASS, ESTIBAQ_EXACT_SCOPE_RLS_PASS, ROLLBACK | Isolated database lab pass |
+| [Static analysis](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51564023863/job/159365984651) | Bandit no findings | Passed, not vulnerability guarantee |
+| Same dependency audit | 76 enumerated and audited, 0 skipped/missing/unexpected, 1 vulnerability CVE-2026-137940 in Pillow 13.0.0 | BLOCKED |
+| Same regression RELEASE_FIXTURE_LEARNING | 3 fabricated train, 3 fabricated holdout, macro-F1 0.1667 → 1.0, negative recall 0 → 1.0, active model unchanged, pending human review | Fixture procedure only |
+| Real model BGE-M3 | [Pinned local smoke](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/51295082325/job/158455680810) on two fabricated pairs, 1024 dimensions; [earlier 4-query diagnostic](https://github.com/hamdans76-ai/-estibaq-mvp/actions/runs/50996260600): lexical R@1/R@3/MRR=0/0/0, dense=1/1/1, hybrid=1/1/1 | Historical measured lab results only, not current independent benchmark |
+| Human semantic evaluation | 0/200 eligible pairs last established; no NIYYAH reply found at latest Gmail check | BLOCKED |
+| Individual urgency and complete actual legacy/candidate inference contract | No independent capture or accepted labels establishing readiness | BLOCKED |
+| Actual institutional IAM, governance, operational recovery, field pilot | Only local synthetic evidence; external assurance and separate authority required | BLOCKED |
+
+V4 diagnostic now requires exact named successful tests and the observed fixture learning record. Prior schema captures cannot establish those gates. On the historical v4 capture: local_lab_evidence_complete=true; technical_evidence_complete=false; release_authorized=false; commercial_readiness_established=false. 11 new tests and 53 targeted local verifier tests passed, including missing/misidentified/duplicate/skipped test records, stale/mismatched/tampered capture, learning activation and fabricated clean security scan. No candidate or production deployment permitted. See [Arabic operation and review handoff](core_v2_operations_runbook_ar.md). The local gradual-integration phases are ready for controlled review, not formal approval. Next action: obtain external evidence, not repeat synthetic checks without a concrete material change.
