@@ -4,6 +4,7 @@ A trusted lab operator issues short-lived opaque tokens out of band. No login,
 external calls, production routes, persistent credentials, or automated alerts.
 Current scope grants are checked before reading and again before delivery.
 """
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import hashlib
@@ -15,6 +16,7 @@ import secrets
 from threading import Lock
 
 from quality_lab.core_gradual_integration import parallel_review
+from quality_lab.core_review_policy_store import PinnedRouteStore, REVIEW_MODES
 from quality_lab.core_scoped_pipeline import _authorize, _scope, _id
 
 TOKEN = re.compile(r"[A-Za-z0-9_-]{43}\Z")
@@ -22,7 +24,6 @@ ROUTE = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
 MAX_SESSIONS = 256
 MAX_BODY = 4096
 MAX_TTL = timedelta(minutes=5)
-REVIEW_MODES = frozenset({"legacy_view", "parallel"})
 
 
 def _utc(now):
@@ -110,24 +111,59 @@ def _review_projection(report,policy):
                        for c in report["cases"]])
 
 
+def _route_index(routes):
+    if type(routes) is not tuple or not 1<=len(routes)<=64:
+        raise ValueError("invalid trusted routes")
+    index={}
+    for route in routes:
+        if (type(route) is not ReviewRoute or type(route.alias) is not str
+                or ROUTE.fullmatch(route.alias) is None or route.alias in index
+                or not _scope(route.scope) or not callable(route.provider)
+                or type(route.initial_mode) is not str or route.initial_mode not in REVIEW_MODES):
+            raise ValueError("invalid trusted route")
+        index[route.alias]=route
+    return index
+
+
+def _binding(index):
+    manifest=[[alias,r.scope.tenant,r.scope.service,r.scope.channel,r.initial_mode]
+              for alias,r in sorted(index.items())]
+    return hashlib.sha256(json.dumps(manifest,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
+
+
+def initialize_review_policies(store,routes):
+    """Explicit trusted provisioning; retain returned pin outside the store."""
+    if type(store) is not PinnedRouteStore:
+        raise ValueError("invalid trusted policy store")
+    index=_route_index(routes)
+    return store.initialize(_binding(index),{a:[r.initial_mode,1] for a,r in index.items()})
+
+
 class ReviewGateway:
     """Server-owned routes and live authorization snapshots, read-only preview."""
-    def __init__(self,*,sessions,routes,clock,authorization,audit_sink,audit_key):
+    def __init__(self,*,sessions,routes,clock,authorization,audit_sink,audit_key,
+                 policy_store=None,policy_pin=None):
         if (type(sessions) is not Sessions or type(routes) is not tuple or not 1<=len(routes)<=64
                 or not all(callable(x) for x in (clock,authorization,audit_sink))
                 or type(audit_key) is not bytes or len(audit_key)<32):
             raise ValueError("invalid trusted gateway configuration")
-        index={}
-        for route in routes:
-            if (type(route) is not ReviewRoute or type(route.alias) is not str
-                    or ROUTE.fullmatch(route.alias) is None or route.alias in index
-                    or not _scope(route.scope) or not callable(route.provider)
-                    or type(route.initial_mode) is not str or route.initial_mode not in REVIEW_MODES):
-                raise ValueError("invalid trusted route")
-            index[route.alias]=route
+        index=_route_index(routes)
         self._sessions=sessions
         self._routes=index
-        self._policies={alias:RoutePolicy(route.initial_mode,1) for alias,route in index.items()}
+        self._store=policy_store
+        self._policy_pin=policy_pin
+        self._binding=_binding(index)
+        if policy_store is None:
+            if policy_pin is not None:
+                raise ValueError("policy pin without store")
+            self._policies={a:RoutePolicy(r.initial_mode,1) for a,r in index.items()}
+        else:
+            if type(policy_store) is not PinnedRouteStore:
+                raise ValueError("invalid trusted policy store")
+            state=policy_store.read(policy_pin,self._binding)
+            if set(state)!=set(index):
+                raise ValueError("route policy mismatch")
+            self._policies={a:RoutePolicy(*entry) for a,entry in state.items()}
         # The trusted operator's config and the final HTTP write share this
         # lock. Audit callbacks are trusted and must not re-enter this gateway.
         self._policy_lock=Lock()
@@ -135,6 +171,26 @@ class ReviewGateway:
         self._authorization=authorization
         self._audit=audit_sink
         self._key=audit_key
+
+    def _check_state(self,state):
+        if state!={a:[p.mode,p.revision] for a,p in self._policies.items()}:
+            raise ValueError("route policy mismatch")
+
+    @contextmanager
+    def _policy_guard(self):
+        if self._store is None:
+            yield
+        else:
+            with self._store.guard(self._policy_pin,self._binding) as state:
+                self._check_state(state)
+                yield
+
+    def policy_checkpoint(self):
+        """Trusted operator must retain this pin independently after each change."""
+        with self._policy_lock, self._policy_guard():
+            if self._store is None:
+                raise ValueError("persistent policy disabled")
+            return self._policy_pin
 
     def configure_route(self,alias,*,expected_revision,mode):
         """Trusted local operator only. No HTTP configuration endpoint.
@@ -147,7 +203,8 @@ class ReviewGateway:
                 or type(mode) is not str or mode not in REVIEW_MODES):
             raise ValueError("invalid trusted route change")
         with self._policy_lock:
-            old=self._policies[alias]
+            with self._policy_guard():
+                old=self._policies[alias]
             if old.revision!=expected_revision or old.mode==mode or old.revision>=10**9:
                 raise ValueError("stale or invalid route change")
             new=RoutePolicy(mode,old.revision+1)
@@ -157,7 +214,10 @@ class ReviewGateway:
             ref=hmac.new(self._key,b"loopback-config-scope-v1\x00"+raw,hashlib.sha256).hexdigest()
             self._audit(dict(action="loopback_route_change",timestamp=_utc(self._clock()).isoformat(),
                              scope_token=ref,previous_mode=old.mode,previous_revision=old.revision,
-                             mode=new.mode,revision=new.revision))
+                             mode=new.mode,revision=new.revision,
+                             outcome="intent_before_commit"))
+            if self._store is not None:
+                self._policy_pin=self._store.commit(self._policy_pin,self._binding,alias,expected_revision,mode)
             self._policies[alias]=new
             return new
 
@@ -179,7 +239,7 @@ class ReviewGateway:
         route=self._routes.get(alias) if type(alias) is str else None
         if route is None:
             raise PermissionError("review denied")
-        with self._policy_lock:
+        with self._policy_lock, self._policy_guard():
             policy=self._policies[alias]
         members,grants=self._authorization()
         first_roles=_authorize(principal,route.scope,now,members,grants)
@@ -191,7 +251,7 @@ class ReviewGateway:
         # in-process snapshots and the final delivery are not a DB transaction.
         # Serialize final policy recheck and synchronous local HTTP write with
         # operator configuration. No model/provider work under this lock.
-        with self._policy_lock:
+        with self._policy_lock, self._policy_guard():
             later=_utc(self._clock())
             try:
                 if (self._policies[alias]!=policy or later<now
