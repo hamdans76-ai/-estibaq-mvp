@@ -1,0 +1,107 @@
+# No exposed ports, no external network, no production credentials.
+x-lab: &lab
+  image: estibaq-institutional-ops-lab:local
+  read_only: true
+  tmpfs: ["/tmp"]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  user: "10001:10001"
+  pids_limit: 64
+  mem_limit: 256m
+  cpus: 1.0
+
+services:
+  provision:
+    <<: *lab
+    build:
+      context: ../..
+      dockerfile: quality_lab/ops_container/Dockerfile
+    user: "0:0"
+    cap_add: ["CHOWN"]
+    network_mode: none
+    entrypoint: ["/bin/sh","-ec"]
+    command:
+      - "python -m quality_lab.core_ops_lab provision --root /lab && chown -R 10001:10001 /lab/authority /lab/source /lab/auth-rpc /lab/feed-rpc /lab/gateway /lab/client /lab/run /lab/vault /lab/anchor /lab/recovery-keys"
+    volumes:
+      - authority:/lab/authority
+      - source:/lab/source
+      - auth-rpc:/lab/auth-rpc
+      - feed-rpc:/lab/feed-rpc
+      - gateway-data:/lab/gateway
+      - client-data:/lab/client
+      - run-data:/lab/run
+      - vault:/lab/vault
+      - anchor:/lab/anchor
+      - recovery-keys:/lab/recovery-keys
+  directory:
+    <<: *lab
+    network_mode: none
+    command: ["directory","--root","/lab"]
+    volumes:
+      - authority:/lab/authority:ro
+      - auth-rpc:/lab/auth-rpc
+    healthcheck:
+      test: ["CMD-SHELL","test -S /lab/auth-rpc/service.sock"]
+      interval: 1s
+      timeout: 2s
+      retries: 15
+  feed:
+    <<: *lab
+    network_mode: none
+    command: ["feed","--root","/lab"]
+    volumes:
+      - source:/lab/source:ro
+      - feed-rpc:/lab/feed-rpc
+    healthcheck:
+      test: ["CMD-SHELL","test -S /lab/feed-rpc/service.sock"]
+      interval: 1s
+      timeout: 2s
+      retries: 15
+  gateway:
+    <<: *lab
+    network_mode: none
+    command: ["gateway","--root","/lab"]
+    depends_on:
+      directory: {condition: service_healthy}
+      feed: {condition: service_healthy}
+    volumes:
+      - auth-rpc:/lab/auth-rpc:ro
+      - feed-rpc:/lab/feed-rpc:ro
+      - gateway-data:/lab/gateway
+      - run-data:/lab/run
+    healthcheck:
+      test: ["CMD-SHELL","test -f /lab/run/ready.json && python -m quality_lab.core_ops_lab health --root /lab"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+  client:
+    <<: *lab
+    network_mode: "service:gateway"
+    depends_on:
+      gateway: {condition: service_healthy}
+    command: ["smoke","--root","/lab"]
+    volumes:
+      - client-data:/lab/client:ro
+      - run-data:/lab/run:ro
+  maintenance:
+    <<: *lab
+    network_mode: none
+    profiles: ["maintenance"]
+    command: ["backup","--root","/lab","--generation","1"]
+    volumes:
+      - authority:/lab/authority
+      - source:/lab/source
+      - vault:/lab/vault
+      - anchor:/lab/anchor
+      - recovery-keys:/lab/recovery-keys
+volumes:
+  authority:
+  source:
+  auth-rpc:
+  feed-rpc:
+  gateway-data:
+  client-data:
+  run-data:
+  vault:
+  anchor:
+  recovery-keys:

@@ -1,0 +1,5 @@
+# Minimal synthetic lab only; does not waive the full MVP lock/audit.
+cryptography==51.0.1
+PyJWT==2.15.1
+cffi==2.1.1
+pycparser==3.12

@@ -22,3 +22,17 @@ jobs:
       - run: python -m compileall -q quality_lab
 
       - run: python -m quality_lab.core_challenge_eval
+
+      - name: Isolated institutional container smoke
+        timeout-minutes: 4
+        run: |
+          set -eu
+          compose="docker compose -p estibaq-ops-ci -f quality_lab/ops_container/compose.yml"
+          trap '$compose down --volumes --remove-orphans' EXIT
+          $compose config -q
+          $compose build provision
+          $compose run --rm --no-deps provision
+          $compose up -d --wait directory feed gateway
+          $compose run --rm --no-deps client
+          $compose exec -T gateway python -m quality_lab.core_ops_lab health --root /lab
+          echo ESTIBAQ_CONTAINER_SMOKE_PASS
