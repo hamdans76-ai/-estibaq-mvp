@@ -91,6 +91,9 @@ def provision(root):
     for name in ("feed","authority"):
         _new(root/"recovery-keys"/(name+".key"),token_bytes(32))
     _new(root/"gateway"/"audit.key",token_bytes(32))
+    # Keep this named volume nonempty after provisioning so later mounts
+    # cannot reinitialize an empty volume from image directory metadata.
+    _new(root/"run"/"provisioned.json",_canonical({"synthetic":True,"deployment":DEPLOYMENT}))
     now=utc()
     start,end=(now-timedelta(days=1)).isoformat(),(now+timedelta(days=1)).isoformat()
     with closing(sqlite3.connect(root/"authority"/"directory.sqlite")) as db,db:
@@ -227,6 +230,8 @@ def build_gateway(root,transport="unix"):
 
 def gateway(root,limit=20,transport="unix"):
     root=Path(root)
+    if json.loads(_read_regular(root/"run"/"provisioned.json",1024))!={"synthetic":True,"deployment":DEPLOYMENT}:
+        raise ValueError("invalid isolated lab provisioning marker")
     g=build_gateway(root,transport)
     with institutional_tls_server(g,certificate=root/"gateway"/"tls.pem",
             private_key=root/"gateway"/"tls.key",client_ca=root/"gateway"/"ca.pem") as server:

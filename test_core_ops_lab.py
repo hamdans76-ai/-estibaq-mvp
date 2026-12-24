@@ -82,6 +82,9 @@ class OperationsLabTests(unittest.TestCase):
         raise RuntimeError("metrics deadline")
 
     def test_three_processes_mutual_tls_and_isolation(self):
+        marker=self.root/"run"/"provisioned.json"
+        self.assertEqual(marker.stat().st_mode & 0o777,0o600)
+        self.assertTrue(json.loads(marker.read_text())["synthetic"])
         pids=self.start_all()
         self.assertEqual(len(set(pids)),3)
         self.assertTrue(health(self.root,TRANSPORT)["healthy"])

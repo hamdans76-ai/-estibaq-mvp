@@ -17,7 +17,7 @@ services:
       context: ../..
       dockerfile: quality_lab/ops_container/Dockerfile
     user: "0:0"
-    cap_add: ["CHOWN"]
+    cap_add: ["CHOWN","DAC_OVERRIDE"]
     network_mode: none
     entrypoint: ["/bin/sh","-ec"]
     command:
