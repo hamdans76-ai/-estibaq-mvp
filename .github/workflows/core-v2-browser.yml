@@ -165,18 +165,17 @@ jobs:
           python - <<'PY'
           from playwright.sync_api import sync_playwright, expect
           def select(page, field, label):
-              widget=page.get_by_test_id("stSelectbox").filter(has=page.get_by_text(field,exact=True))
-              expect(widget).to_have_count(1)
-              if widget.get_by_text(label,exact=True).is_visible():
+              box=page.get_by_role("combobox",name=field,exact=True)
+              expect(box).to_have_count(1)
+              if box.input_value()==label:
                   return
-              widget.get_by_role("combobox").click()
-              option=page.get_by_role("option",name=label,exact=True)
+              box.click()
               try:
-                  option.click(timeout=10000)
+                  page.get_by_role("option",name=label,exact=True).click(timeout=10000)
               except Exception:
                   print("SELECT FIELD:",field,"OPTIONS:",page.get_by_role("option").all_text_contents())
                   raise
-              expect(widget.get_by_text(label,exact=True)).to_be_visible()
+              expect(box).to_have_value(label,timeout=10000)
           def click(page,label,verification=None):
               page.get_by_role("button",name=label,exact=True).click()
               expect(page.get_by_text("تم حفظ العملية في المختبر",exact=True)).to_be_visible(timeout=20000)
