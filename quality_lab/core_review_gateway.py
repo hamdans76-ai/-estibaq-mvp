@@ -18,6 +18,7 @@ from threading import Lock
 from quality_lab.core_gradual_integration import parallel_review
 from quality_lab.core_review_policy_store import PinnedRouteStore, REVIEW_MODES
 from quality_lab.core_review_recovery import RecoverableRouteStore
+from quality_lab.core_risk_runtime import RISK_MODES, execute_risk
 from quality_lab.core_scoped_pipeline import _authorize, _scope, _id
 
 TOKEN = re.compile(r"[A-Za-z0-9_-]{43}\Z")
@@ -112,15 +113,15 @@ def _review_projection(report,policy):
                        for c in report["cases"]])
 
 
-def _route_index(routes):
+def _route_index(routes,*,route_type=ReviewRoute,modes=REVIEW_MODES):
     if type(routes) is not tuple or not 1<=len(routes)<=64:
         raise ValueError("invalid trusted routes")
     index={}
     for route in routes:
-        if (type(route) is not ReviewRoute or type(route.alias) is not str
+        if (type(route) is not route_type or type(route.alias) is not str
                 or ROUTE.fullmatch(route.alias) is None or route.alias in index
                 or not _scope(route.scope) or not callable(route.provider)
-                or type(route.initial_mode) is not str or route.initial_mode not in REVIEW_MODES):
+                or type(route.initial_mode) is not str or route.initial_mode not in modes):
             raise ValueError("invalid trusted route")
         index[route.alias]=route
     return index
@@ -149,18 +150,21 @@ def recover_review_policies(store,routes,*,restore_missing=False):
 
 class ReviewGateway:
     """Server-owned routes and live authorization snapshots, read-only preview."""
+    _modes=REVIEW_MODES
+    _index=staticmethod(_route_index)
+    _bind=staticmethod(_binding)
     def __init__(self,*,sessions,routes,clock,authorization,audit_sink,audit_key,
                  policy_store=None,policy_pin=None):
         if (type(sessions) is not Sessions or type(routes) is not tuple or not 1<=len(routes)<=64
                 or not all(callable(x) for x in (clock,authorization,audit_sink))
                 or type(audit_key) is not bytes or len(audit_key)<32):
             raise ValueError("invalid trusted gateway configuration")
-        index=_route_index(routes)
+        index=self._index(routes)
         self._sessions=sessions
         self._routes=index
         self._store=policy_store
         self._policy_pin=policy_pin
-        self._binding=_binding(index)
+        self._binding=self._bind(index)
         if policy_store is None:
             if policy_pin is not None:
                 raise ValueError("policy pin without store")
@@ -169,7 +173,7 @@ class ReviewGateway:
             if type(policy_store) not in (PinnedRouteStore,RecoverableRouteStore):
                 raise ValueError("invalid trusted policy store")
             state=policy_store.read(policy_pin,self._binding)
-            if set(state)!=set(index):
+            if set(state)!=set(index) or any(p[0] not in self._modes for p in state.values()):
                 raise ValueError("route policy mismatch")
             self._policies={a:RoutePolicy(*entry) for a,entry in state.items()}
         # The trusted operator's config and the final HTTP write share this
@@ -208,13 +212,14 @@ class ReviewGateway:
         """
         if (type(alias) is not str or alias not in self._routes
                 or type(expected_revision) is not int or expected_revision<1
-                or type(mode) is not str or mode not in REVIEW_MODES):
+                or type(mode) is not str or mode not in self._modes):
             raise ValueError("invalid trusted route change")
         with self._policy_lock:
             with self._policy_guard():
                 old=self._policies[alias]
             if old.revision!=expected_revision or old.mode==mode or old.revision>=10**9:
                 raise ValueError("stale or invalid route change")
+            self._validate_transition(alias,old,mode)
             new=RoutePolicy(mode,old.revision+1)
             scope=self._routes[alias].scope
             raw=json.dumps([scope.tenant,scope.service,scope.channel],separators=(",",":"),
@@ -228,6 +233,19 @@ class ReviewGateway:
                 self._policy_pin=self._store.commit(self._policy_pin,self._binding,alias,expected_revision,mode)
             self._policies[alias]=new
             return new
+
+    def _validate_transition(self,alias,old,mode):
+        pass
+
+    def _compute(self,principal,route,now,members,grants,policy):
+        return parallel_review(principal,route.scope,now,memberships=members,grants=grants,
+                           read_integrated=route.provider,audit_sink=self._audit,audit_key=self._key)
+
+    def _project(self,result,policy):
+        return _review_projection(result,policy)
+
+    def _after_delivery(self,alias,result,policy):
+        pass
 
     def _delivery_audit(self,principal,route,now,outcome):
         def pseudonym(domain,parts):
@@ -251,8 +269,7 @@ class ReviewGateway:
             policy=self._policies[alias]
         members,grants=self._authorization()
         first_roles=_authorize(principal,route.scope,now,members,grants)
-        result=parallel_review(principal,route.scope,now,memberships=members,grants=grants,
-                       read_integrated=route.provider,audit_sink=self._audit,audit_key=self._key)
+        result=self._compute(principal,route,now,members,grants,policy)
         # A provider may complete after the session or grant expired, after
         # revocation, or after a role change. Do not return a previously built
         # result in that case. This narrows, not eliminates, TOCTOU: trusted
@@ -275,12 +292,73 @@ class ReviewGateway:
             if (result.get("synthetic") is not True or any(result.get(k) is not False for k in
                     ("production_switch_authorized","auto_alert","auto_escalation","accuracy_established"))):
                 raise RuntimeError("review unavailable")
-            projection=_review_projection(result,policy)
+            projection=self._project(result,policy)
             # This means delivery authorized, not proof the client received it.
             self._delivery_audit(principal,route,later,"delivered")
             if emit is not None:
                 emit(projection)
+            self._after_delivery(alias,result,policy)
             return projection
+
+
+@dataclass(frozen=True)
+class RiskRoute:
+    alias: str
+    scope: object
+    provider: object
+    initial_mode: str = "legacy_structured"
+
+
+def _risk_index(routes):
+    # Start new routes on the older local adapter. No direct candidate bootstrap.
+    return _route_index(routes,route_type=RiskRoute,modes={"legacy_structured"})
+
+
+def _risk_binding(index):
+    return hashlib.sha256(b"local-risk-execution-v1\x00"+bytes.fromhex(_binding(index))).hexdigest()
+
+
+def initialize_risk_policies(store,routes):
+    if type(store) not in (PinnedRouteStore,RecoverableRouteStore):
+        raise ValueError("invalid trusted risk store")
+    index=_risk_index(routes)
+    return store.initialize(_risk_binding(index),{a:[r.initial_mode,1] for a,r in index.items()})
+
+
+def recover_risk_policies(store,routes,*,restore_missing=False):
+    if type(store) is not RecoverableRouteStore:
+        raise ValueError("invalid trusted recovery store")
+    return store.recover(_risk_binding(_risk_index(routes)),restore_missing=restore_missing)
+
+
+class RiskGateway(ReviewGateway):
+    """Lab-only actual local adapter selection, isolated from view switching."""
+    _modes=RISK_MODES
+    _index=staticmethod(_risk_index)
+    _bind=staticmethod(_risk_binding)
+
+    def __init__(self,**kwargs):
+        super().__init__(**kwargs)
+        self._shadow_verified={}
+
+    def _validate_transition(self,alias,old,mode):
+        if mode=="candidate_text" and (old.mode!="parallel_risk"
+                or self._shadow_verified.get(alias)!=old.revision):
+            raise ValueError("completed shadow rehearsal required")
+
+    def _compute(self,principal,route,now,members,grants,policy):
+        return execute_risk(principal,route.scope,now,memberships=members,grants=grants,
+                            read_integrated=route.provider,audit_sink=self._audit,
+                            audit_key=self._key,mode=policy.mode)
+
+    def _project(self,result,policy):
+        return dict(result,route_revision=policy.revision)
+
+    def _after_delivery(self,alias,result,policy):
+        if result["shadow_rehearsal_complete"] is True:
+            self._shadow_verified[alias]=policy.revision
+        else:
+            self._shadow_verified.pop(alias,None)
 
 
 def _unique_object(pairs):
@@ -367,7 +445,7 @@ class _Handler(BaseHTTPRequestHandler):
 
 def loopback_server(gateway):
     """Single-process ephemeral lab endpoint; cannot bind external interface."""
-    if type(gateway) is not ReviewGateway:
+    if type(gateway) not in (ReviewGateway,RiskGateway):
         raise ValueError("invalid trusted gateway")
     server=HTTPServer(("127.0.0.1",0),_Handler)
     server.gateway=gateway

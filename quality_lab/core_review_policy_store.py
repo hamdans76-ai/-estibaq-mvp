@@ -17,6 +17,7 @@ import stat
 import tempfile
 
 REVIEW_MODES=frozenset({"legacy_view","parallel"})
+POLICY_MODES=REVIEW_MODES | frozenset({"legacy_structured","parallel_risk","candidate_text"})
 HEX=re.compile(r"[a-f0-9]{64}\Z")
 ALIAS=re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
 MAX_FILE_BYTES=32768
@@ -37,7 +38,7 @@ def _validate(policies):
     for alias,entry in policies.items():
         if (type(alias) is not str or ALIAS.fullmatch(alias) is None
                 or type(entry) is not list or len(entry)!=2 or type(entry[0]) is not str
-                or entry[0] not in REVIEW_MODES or type(entry[1]) is not int or not 1<=entry[1]<=10**9):
+                or entry[0] not in POLICY_MODES or type(entry[1]) is not int or not 1<=entry[1]<=10**9):
             raise ValueError("invalid route policy")
 
 
@@ -156,7 +157,7 @@ class PinnedRouteStore:
     def commit(self,pin,binding,alias,expected_revision,mode):
         """Atomic, exact-state transition; no caller-chosen revision or reset."""
         if (type(alias) is not str or type(expected_revision) is not int
-                or type(mode) is not str or mode not in REVIEW_MODES):
+                or type(mode) is not str or mode not in POLICY_MODES):
             raise ValueError("invalid route transition")
         with self._locked(True):
             policies=self._read(pin,binding)

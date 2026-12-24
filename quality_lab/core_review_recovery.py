@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 
 from quality_lab.core_review_policy_store import (
-    PinnedRouteStore, REVIEW_MODES, MAX_FILE_BYTES, _atomic_write, _canonical,
+    PinnedRouteStore, POLICY_MODES, MAX_FILE_BYTES, _atomic_write, _canonical,
     _file_lock, _hex, _read_regular, _validate,
 )
 
@@ -124,7 +124,7 @@ class RecoverableRouteStore(PinnedRouteStore):
 
     def commit(self,pin,binding,alias,expected_revision,mode):
         if (type(alias) is not str or type(expected_revision) is not int
-                or type(mode) is not str or mode not in REVIEW_MODES):
+                or type(mode) is not str or mode not in POLICY_MODES):
             raise ValueError("invalid route transition")
         with self._both(True):
             current=self._committed(pin,binding)
