@@ -41,6 +41,52 @@ def _validate(policies):
             raise ValueError("invalid route policy")
 
 
+@contextmanager
+def _file_lock(path,exclusive):
+    # Cooperating processes lock the same stable file; never unlink it.
+    fd=os.open(path,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("invalid policy lock")
+        fcntl.flock(fd,fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+        yield
+    finally:
+        os.close(fd)
+
+
+def _read_regular(path,limit):
+    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
+    with os.fdopen(fd,"rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            raise ValueError("invalid policy file")
+        raw=f.read(limit+1)
+    if len(raw)>limit:
+        raise ValueError("policy file too large")
+    return raw
+
+
+def _atomic_write(path,raw,exclusive):
+    fd,name=tempfile.mkstemp(prefix=".route-policy-",dir=path.parent)
+    tmp=Path(name)
+    try:
+        with os.fdopen(fd,"wb") as f:
+            f.write(raw)
+            f.flush()
+            os.fsync(f.fileno())
+        if exclusive:
+            os.link(tmp,path)
+            tmp.unlink()
+        else:
+            os.replace(tmp,path)
+        directory_fd=os.open(path.parent,os.O_RDONLY|os.O_DIRECTORY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 class PinnedRouteStore:
     def __init__(self,directory,key):
         self.directory=Path(directory).resolve(strict=True)
@@ -50,17 +96,8 @@ class PinnedRouteStore:
         self.path=self.directory/"route-policy.json"
         self._lock_path=self.directory/"route-policy.lock"
 
-    @contextmanager
     def _locked(self,exclusive):
-        # Cooperating processes lock the same stable file; never unlink it.
-        fd=os.open(self._lock_path,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
-        try:
-            if not stat.S_ISREG(os.fstat(fd).st_mode):
-                raise ValueError("invalid policy lock")
-            fcntl.flock(fd,fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
-            yield
-        finally:
-            os.close(fd)
+        return _file_lock(self._lock_path,exclusive)
 
     def _seal(self,binding,policies):
         if not _hex(binding):
@@ -76,11 +113,7 @@ class PinnedRouteStore:
     def _read(self,pin,binding):
         if not _hex(pin) or not _hex(binding):
             raise ValueError("independent policy pin required")
-        fd=os.open(self.path,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
-        with os.fdopen(fd,"rb") as f:
-            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
-                raise ValueError("invalid policy file")
-            raw=f.read(MAX_FILE_BYTES+1)
+        raw=_read_regular(self.path,MAX_FILE_BYTES)
         if len(raw)>MAX_FILE_BYTES or not hmac.compare_digest(hashlib.sha256(raw).hexdigest(),pin):
             raise ValueError("policy checkpoint mismatch")
         try:
@@ -99,25 +132,7 @@ class PinnedRouteStore:
             raise ValueError("invalid authenticated policy state") from None
 
     def _write(self,raw,exclusive):
-        fd,name=tempfile.mkstemp(prefix=".route-policy-",dir=self.directory)
-        tmp=Path(name)
-        try:
-            with os.fdopen(fd,"wb") as f:
-                f.write(raw)
-                f.flush()
-                os.fsync(f.fileno())
-            if exclusive:
-                os.link(tmp,self.path)
-                tmp.unlink()
-            else:
-                os.replace(tmp,self.path)
-            directory_fd=os.open(self.directory,os.O_RDONLY|os.O_DIRECTORY)
-            try:
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
-        finally:
-            tmp.unlink(missing_ok=True)
+        _atomic_write(self.path,raw,exclusive)
 
     def initialize(self,binding,policies):
         """Explicit trusted provisioning only; never overwrite any saved state."""

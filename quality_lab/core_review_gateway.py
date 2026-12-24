@@ -17,6 +17,7 @@ from threading import Lock
 
 from quality_lab.core_gradual_integration import parallel_review
 from quality_lab.core_review_policy_store import PinnedRouteStore, REVIEW_MODES
+from quality_lab.core_review_recovery import RecoverableRouteStore
 from quality_lab.core_scoped_pipeline import _authorize, _scope, _id
 
 TOKEN = re.compile(r"[A-Za-z0-9_-]{43}\Z")
@@ -133,10 +134,17 @@ def _binding(index):
 
 def initialize_review_policies(store,routes):
     """Explicit trusted provisioning; retain returned pin outside the store."""
-    if type(store) is not PinnedRouteStore:
+    if type(store) not in (PinnedRouteStore,RecoverableRouteStore):
         raise ValueError("invalid trusted policy store")
     index=_route_index(routes)
     return store.initialize(_binding(index),{a:[r.initial_mode,1] for a,r in index.items()})
+
+
+def recover_review_policies(store,routes,*,restore_missing=False):
+    """Explicit trusted local recovery only; never called by an HTTP request."""
+    if type(store) is not RecoverableRouteStore:
+        raise ValueError("invalid trusted recovery store")
+    return store.recover(_binding(_route_index(routes)),restore_missing=restore_missing)
 
 
 class ReviewGateway:
@@ -158,7 +166,7 @@ class ReviewGateway:
                 raise ValueError("policy pin without store")
             self._policies={a:RoutePolicy(r.initial_mode,1) for a,r in index.items()}
         else:
-            if type(policy_store) is not PinnedRouteStore:
+            if type(policy_store) not in (PinnedRouteStore,RecoverableRouteStore):
                 raise ValueError("invalid trusted policy store")
             state=policy_store.read(policy_pin,self._binding)
             if set(state)!=set(index):
