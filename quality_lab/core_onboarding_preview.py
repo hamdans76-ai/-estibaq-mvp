@@ -19,7 +19,7 @@ def render():
         st.session_state.onboarding_demo=DemoLab()
     d=st.session_state.onboarding_demo
     a=d.api
-    role=st.selectbox("هوية المختبر",tuple(LABELS),format_func=LABELS.get,key="identity")
+    role=st.radio("هوية المختبر",tuple(LABELS),format_func=LABELS.get,key="identity")
     t=d.token(role)
     tenant=st.text_input("معرّف المنشأة التجريبية",TENANT,key="tenant")
     service=st.text_input("معرّف الخدمة",SERVICE,key="service")
@@ -60,8 +60,8 @@ def render():
                 st.write(title+": "+", ".join(x[-1] for x in structure[key]))
         except PermissionError:pass
         st.subheader("منح وسحب الصلاحيات")
-        principal=st.selectbox("المسؤول",IDENTITIES,format_func=LABELS.get,key="principal")
-        grant=st.selectbox("الصلاحية",sorted(ROLES),key="grant")
+        principal=st.radio("المسؤول",IDENTITIES,format_func=LABELS.get,key="principal")
+        grant=st.radio("الصلاحية",sorted(ROLES),key="grant")
         c1,c2=st.columns(2)
         if c1.button("منح الصلاحية"):action(a.assign,tenant,service,principal,grant)
         if c2.button("سحب الصلاحية"):action(a.assign,tenant,service,principal,grant,False)
