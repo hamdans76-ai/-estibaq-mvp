@@ -22,6 +22,7 @@ ROUTE = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
 MAX_SESSIONS = 256
 MAX_BODY = 4096
 MAX_TTL = timedelta(minutes=5)
+REVIEW_MODES = frozenset({"legacy_view", "parallel"})
 
 
 def _utc(now):
@@ -82,6 +83,31 @@ class ReviewRoute:
     alias: str
     scope: object
     provider: object
+    initial_mode: str = "parallel"
+
+
+@dataclass(frozen=True)
+class RoutePolicy:
+    mode: str
+    revision: int
+
+
+def _review_projection(report,policy):
+    # These are display choices over a read-only parallel fixture result, not
+    # a switch of actual GPT inference, alert transport or persistence.
+    if policy.mode=="parallel":
+        return dict(report,review_mode=policy.mode,route_revision=policy.revision)
+    return dict(policy="synthetic-legacy-view-v1",synthetic=True,
+                status="legacy_view_only" if report["legacy_complete"] else "legacy_incomplete",
+                review_mode=policy.mode,route_revision=policy.revision,
+                production_switch_authorized=False,auto_alert=False,auto_escalation=False,
+                accuracy_established=False,legacy_complete=report["legacy_complete"],
+                counts={k:report["counts"][k] for k in
+                        ("accepted","legacy_available","legacy_missing","known_legacy_warnings")},
+                cases=[dict(record_token=c["record_token"],legacy=c["legacy"],
+                            legacy_warning=c["legacy_warning"],legacy_available=c["legacy_available"],
+                            legacy_review_required=c["legacy_warning"] is True or not c["legacy_available"])
+                       for c in report["cases"]])
 
 
 class ReviewGateway:
@@ -95,15 +121,45 @@ class ReviewGateway:
         for route in routes:
             if (type(route) is not ReviewRoute or type(route.alias) is not str
                     or ROUTE.fullmatch(route.alias) is None or route.alias in index
-                    or not _scope(route.scope) or not callable(route.provider)):
+                    or not _scope(route.scope) or not callable(route.provider)
+                    or type(route.initial_mode) is not str or route.initial_mode not in REVIEW_MODES):
                 raise ValueError("invalid trusted route")
             index[route.alias]=route
         self._sessions=sessions
         self._routes=index
+        self._policies={alias:RoutePolicy(route.initial_mode,1) for alias,route in index.items()}
+        # The trusted operator's config and the final HTTP write share this
+        # lock. Audit callbacks are trusted and must not re-enter this gateway.
+        self._policy_lock=Lock()
         self._clock=clock
         self._authorization=authorization
         self._audit=audit_sink
         self._key=audit_key
+
+    def configure_route(self,alias,*,expected_revision,mode):
+        """Trusted local operator only. No HTTP configuration endpoint.
+
+        Monotonic revision also prevents an ABA (parallel -> legacy -> parallel)
+        from delivering an earlier response. Audit must succeed before change.
+        """
+        if (type(alias) is not str or alias not in self._routes
+                or type(expected_revision) is not int or expected_revision<1
+                or type(mode) is not str or mode not in REVIEW_MODES):
+            raise ValueError("invalid trusted route change")
+        with self._policy_lock:
+            old=self._policies[alias]
+            if old.revision!=expected_revision or old.mode==mode or old.revision>=10**9:
+                raise ValueError("stale or invalid route change")
+            new=RoutePolicy(mode,old.revision+1)
+            scope=self._routes[alias].scope
+            raw=json.dumps([scope.tenant,scope.service,scope.channel],separators=(",",":"),
+                           ensure_ascii=False).encode()
+            ref=hmac.new(self._key,b"loopback-config-scope-v1\x00"+raw,hashlib.sha256).hexdigest()
+            self._audit(dict(action="loopback_route_change",timestamp=_utc(self._clock()).isoformat(),
+                             scope_token=ref,previous_mode=old.mode,previous_revision=old.revision,
+                             mode=new.mode,revision=new.revision))
+            self._policies[alias]=new
+            return new
 
     def _delivery_audit(self,principal,route,now,outcome):
         def pseudonym(domain,parts):
@@ -115,12 +171,16 @@ class ReviewGateway:
                          scope_token=pseudonym("loopback-scope-v1",[scope.tenant,scope.service,scope.channel]),
                          outcome=outcome))
 
-    def review(self,token,alias):
+    def review(self,token,alias,*,emit=None):
+        if emit is not None and not callable(emit):
+            raise ValueError("invalid trusted delivery callback")
         now=_utc(self._clock())
         principal=self._sessions.authenticate(token,now)
         route=self._routes.get(alias) if type(alias) is str else None
         if route is None:
             raise PermissionError("review denied")
+        with self._policy_lock:
+            policy=self._policies[alias]
         members,grants=self._authorization()
         first_roles=_authorize(principal,route.scope,now,members,grants)
         result=parallel_review(principal,route.scope,now,memberships=members,grants=grants,
@@ -129,22 +189,30 @@ class ReviewGateway:
         # revocation, or after a role change. Do not return a previously built
         # result in that case. This narrows, not eliminates, TOCTOU: trusted
         # in-process snapshots and the final delivery are not a DB transaction.
-        later=_utc(self._clock())
-        try:
-            if later<now or self._sessions.authenticate(token,later)!=principal:
-                raise PermissionError("review denied")
-            current_members,current_grants=self._authorization()
-            current_roles=_authorize(principal,route.scope,later,current_members,current_grants)
-            if current_roles!=first_roles:
-                raise PermissionError("review denied")
-        except PermissionError:
-            self._delivery_audit(principal,route,later,"denied")
-            raise PermissionError("review denied") from None
-        if (result.get("synthetic") is not True or any(result.get(k) is not False for k in
-                ("production_switch_authorized","auto_alert","auto_escalation","accuracy_established"))):
-            raise RuntimeError("review unavailable")
-        self._delivery_audit(principal,route,later,"delivered")
-        return result
+        # Serialize final policy recheck and synchronous local HTTP write with
+        # operator configuration. No model/provider work under this lock.
+        with self._policy_lock:
+            later=_utc(self._clock())
+            try:
+                if (self._policies[alias]!=policy or later<now
+                        or self._sessions.authenticate(token,later)!=principal):
+                    raise PermissionError("review denied")
+                current_members,current_grants=self._authorization()
+                current_roles=_authorize(principal,route.scope,later,current_members,current_grants)
+                if current_roles!=first_roles:
+                    raise PermissionError("review denied")
+            except PermissionError:
+                self._delivery_audit(principal,route,later,"denied")
+                raise PermissionError("review denied") from None
+            if (result.get("synthetic") is not True or any(result.get(k) is not False for k in
+                    ("production_switch_authorized","auto_alert","auto_escalation","accuracy_established"))):
+                raise RuntimeError("review unavailable")
+            projection=_review_projection(result,policy)
+            # This means delivery authorized, not proof the client received it.
+            self._delivery_audit(principal,route,later,"delivered")
+            if emit is not None:
+                emit(projection)
+            return projection
 
 
 def _unique_object(pairs):
@@ -213,15 +281,20 @@ class _Handler(BaseHTTPRequestHandler):
         except (ValueError,OSError,RecursionError):
             self._reply(400,{"error":"request_rejected"})
             return
+        started=False
+        def emit(report):
+            nonlocal started
+            started=True
+            self._reply(200,report)
         try:
-            report=self.server.gateway.review(auth[0][7:],body["route"])
+            self.server.gateway.review(auth[0][7:],body["route"],emit=emit)
         except PermissionError:
-            self._reply(403,{"error":"access_denied"})
-            return
+            if not started:
+                self._reply(403,{"error":"access_denied"})
         except Exception:
-            self._reply(503,{"error":"review_unavailable"})
-            return
-        self._reply(200,report)
+            # Do not send a second response if the first write failed.
+            if not started:
+                self._reply(503,{"error":"review_unavailable"})
 
 
 def loopback_server(gateway):
