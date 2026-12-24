@@ -19,6 +19,7 @@ from quality_lab.core_gradual_integration import parallel_review
 from quality_lab.core_review_policy_store import PinnedRouteStore, REVIEW_MODES
 from quality_lab.core_review_recovery import RecoverableRouteStore
 from quality_lab.core_risk_runtime import RISK_MODES, execute_risk
+from quality_lab.core_institutional_auth import InstitutionalSessions,token_syntax
 from quality_lab.core_scoped_pipeline import _authorize, _scope, _id
 
 TOKEN = re.compile(r"[A-Za-z0-9_-]{43}\Z")
@@ -151,11 +152,13 @@ def recover_review_policies(store,routes,*,restore_missing=False):
 class ReviewGateway:
     """Server-owned routes and live authorization snapshots, read-only preview."""
     _modes=REVIEW_MODES
+    _session_type=Sessions
+    _bearer_syntax=staticmethod(lambda value: type(value) is str and TOKEN.fullmatch(value) is not None)
     _index=staticmethod(_route_index)
     _bind=staticmethod(_binding)
     def __init__(self,*,sessions,routes,clock,authorization,audit_sink,audit_key,
                  policy_store=None,policy_pin=None):
-        if (type(sessions) is not Sessions or type(routes) is not tuple or not 1<=len(routes)<=64
+        if (type(sessions) is not self._session_type or type(routes) is not tuple or not 1<=len(routes)<=64
                 or not all(callable(x) for x in (clock,authorization,audit_sink))
                 or type(audit_key) is not bytes or len(audit_key)<32):
             raise ValueError("invalid trusted gateway configuration")
@@ -361,6 +364,12 @@ class RiskGateway(ReviewGateway):
             self._shadow_verified.pop(alias,None)
 
 
+class InstitutionalRiskGateway(RiskGateway):
+    """Opt-in signed-token lab path; opaque and JWT profiles cannot mix."""
+    _session_type=InstitutionalSessions
+    _bearer_syntax=staticmethod(token_syntax)
+
+
 def _unique_object(pairs):
     out={}
     for name,value in pairs:
@@ -405,7 +414,7 @@ class _Handler(BaseHTTPRequestHandler):
             return
         auth=self.headers.get_all("Authorization",[])
         if (len(auth)!=1 or not auth[0].startswith("Bearer ")
-                or TOKEN.fullmatch(auth[0][7:]) is None):
+                or not self.server.gateway._bearer_syntax(auth[0][7:])):
             self._reply(403,{"error":"access_denied"})
             return
         length=self.headers.get_all("Content-Length",[])
@@ -445,7 +454,7 @@ class _Handler(BaseHTTPRequestHandler):
 
 def loopback_server(gateway):
     """Single-process ephemeral lab endpoint; cannot bind external interface."""
-    if type(gateway) not in (ReviewGateway,RiskGateway):
+    if type(gateway) not in (ReviewGateway,RiskGateway,InstitutionalRiskGateway):
         raise ValueError("invalid trusted gateway")
     server=HTTPServer(("127.0.0.1",0),_Handler)
     server.gateway=gateway
