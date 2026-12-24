@@ -459,3 +459,35 @@ def loopback_server(gateway):
     server=HTTPServer(("127.0.0.1",0),_Handler)
     server.gateway=gateway
     return server
+
+
+def institutional_tls_server(gateway,*,certificate,private_key,client_ca):
+    """Opt-in loopback mTLS transport using trusted operator-provisioned files.
+
+    A client certificate must chain to the private lab CA and a valid signed
+    access token is still required. Certificates identify transport clients,
+    not individual users; the bearer is not cryptographically bound to them.
+    No external listener or real organization is configured here.
+    """
+    import ssl
+    if type(gateway) is not InstitutionalRiskGateway:
+        raise ValueError("signed institutional gateway required")
+    context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version=ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(certfile=certificate,keyfile=private_key)
+    context.load_verify_locations(cafile=client_ca)
+    context.verify_mode=ssl.CERT_REQUIRED
+
+    class TLSLoopbackServer(HTTPServer):
+        def get_request(self):
+            sock,address=super().get_request()
+            try:
+                sock.settimeout(3)
+                return context.wrap_socket(sock,server_side=True),address
+            except (OSError,ValueError):
+                sock.close()
+                raise
+
+    server=TLSLoopbackServer(("127.0.0.1",0),_Handler)
+    server.gateway=gateway
+    return server
