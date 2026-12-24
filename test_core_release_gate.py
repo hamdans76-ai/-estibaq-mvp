@@ -4,7 +4,7 @@ import unittest
 from datetime import timedelta
 from pathlib import Path
 from quality_lab.core_release_gate import (
-    assess,capture_digest,_time,WORKFLOWS,MODEL_REVISION,SNAPSHOT,
+    assess,capture_digest,_time,WORKFLOWS,MODEL_REVISION,SNAPSHOT,SCHEMA_V2,SCHEMA_V3,
 )
 
 # This file is a historical normalized connector capture, not a current release
@@ -195,10 +195,132 @@ class ReadinessTests(unittest.TestCase):
                     for n in ("Initialize containers","Run actions/checkout@v4",*required)]
         self.data["runs"].append(r)
         result=self.run_gate()
-        self.assertTrue(result["technical_evidence_complete"])
+        self.assertFalse(result["technical_evidence_complete"])
+        self.assertEqual(result["gates"]["dependency_audit"]["reason"],"complete_audit_coverage_required")
+        self.assertEqual(result["gates"]["exact_scope_rls"]["status"],"blocked")
         self.assertFalse(result["release_authorized"])
         self.assertEqual(result["status"],"not_release_ready")
         self.assertEqual(result["gates"]["field_pilot"]["status"],"blocked")
+
+
+class ExhaustiveEvidenceTests(unittest.TestCase):
+    # Actual normalized connector capture from the preceding exact candidate.
+    CAPTURE=Path("quality_lab/release_evidence/ea109888.json")
+    PIN="07a4244c05026368b5724b953d741ad7aa6da99c6b3f64b5acb35637a93b5f76"
+
+    def setUp(self):
+        self.data=json.loads(self.CAPTURE.read_text(encoding="utf-8"))
+        self.candidate=self.data["candidate"]
+        self.now=_time(self.data["captured_at"])
+
+    def assess(self,pin=None):
+        return assess(self.data,candidate=self.candidate,
+                      pinned_digest=pin or capture_digest(self.data),as_of=self.now)
+
+    def run_for(self,key):
+        return next(r for r in self.data["runs"] if r["path"]==WORKFLOWS[key][0])
+
+    def log(self,key):
+        return self.run_for(key)["jobs"][0]["log_summary"]
+
+    def clean_fixture(self):
+        # Hypothetical success to test the gate, never a measured security pass.
+        r=self.run_for("security");r["conclusion"]="success"
+        j=r["jobs"][0];j["conclusion"]="success"
+        next(s for s in j["steps"] if s["name"]=="Dependency vulnerability audit")["conclusion"]="success"
+        log=j["log_summary"]
+        log["dependency_findings"]=0
+        log["dependency_vulnerability_ids"]=[]
+        log["audit_coverage"]["vulnerable_rows"]=0
+
+    def test_actual_v3_capture_complete_coverage_but_pillow_blocks(self):
+        result=self.assess(self.PIN)
+        self.assertEqual(self.data["schema"],SCHEMA_V3)
+        self.assertEqual(result["gates"]["regression"]["test_executions"],896)
+        self.assertEqual({k for k,v in result["gates"].items() if v["status"]=="passed"},
+                         {"regression","browser","rls","exact_scope_rls","static_analysis"})
+        dep=result["gates"]["dependency_audit"]
+        self.assertEqual(dep["status"],"blocked")
+        self.assertIs(dep["coverage_verified"],True)
+        self.assertEqual(dep["audited_packages"],76)
+        self.assertEqual(dep["dependency_findings"],1)
+        self.assertFalse(result["technical_evidence_complete"])
+        self.assertFalse(result["release_authorized"])
+
+    def test_hypothetical_full_coverage_never_authorizes_release(self):
+        self.clean_fixture()
+        result=self.assess()
+        self.assertTrue(result["technical_evidence_complete"])
+        self.assertFalse(result["release_authorized"])
+        self.assertEqual(result["gates"]["independent_holdout"]["status"],"blocked")
+        self.assertEqual(result["gates"]["independent_urgency"]["status"],"blocked")
+
+    def test_zero_findings_without_coverage_cannot_pass(self):
+        self.clean_fixture()
+        del self.log("security")["audit_coverage"]
+        result=self.assess()
+        self.assertEqual(result["gates"]["dependency_audit"]["reason"],"complete_audit_coverage_required")
+        self.assertFalse(result["technical_evidence_complete"])
+
+    def test_missing_skipped_unexpected_or_mismatched_counts_fail_closed(self):
+        self.clean_fixture()
+        coverage=self.log("security")["audit_coverage"]
+        for k,v in (("audited_packages",75),("enumerated_packages",0),("audited_packages",True),
+                    ("skipped_packages",1),("missing_packages",1),("unexpected_packages",1),
+                    ("vulnerable_rows",1),("pip_check_ok",False)):
+            with self.subTest(k=k,v=v):
+                before=coverage[k];coverage[k]=v
+                self.assertEqual(self.assess()["gates"]["dependency_audit"]["status"],"blocked")
+                coverage[k]=before
+
+    def test_vulnerability_id_contradiction_rejected(self):
+        self.clean_fixture()
+        self.log("security")["dependency_vulnerability_ids"]=["CVE-2026-137940"]
+        self.assertEqual(self.assess()["gates"]["dependency_audit"]["status"],"blocked")
+
+    def test_v3_requires_hardened_setup_success(self):
+        self.clean_fixture()
+        steps=self.run_for("security")["jobs"][0]["steps"]
+        required=("Upgrade isolated audit environment installers",
+                  "Enumerate every installed runtime dependency including installer tools",
+                  "Run python -m pip install --upgrade 'pip==26.2' 'setuptools==84.1.0'")
+        for name in required:
+            with self.subTest(name=name):
+                step=next(s for s in steps if s["name"]==name)
+                step["conclusion"]="skipped"
+                result=self.assess()
+                self.assertEqual(result["gates"]["dependency_audit"]["status"],"blocked")
+                self.assertEqual(result["gates"]["static_analysis"]["reason"],"required_setup_step_not_successful")
+                step["conclusion"]="success"
+
+    def test_exact_scope_requires_both_markers(self):
+        self.clean_fixture()
+        log=self.log("rls")
+        for name in ("exact_scope_rls_pass","rollback_completed"):
+            with self.subTest(name=name):
+                log[name]=False
+                result=self.assess()
+                self.assertEqual(result["gates"]["rls"]["status"],"passed")
+                self.assertEqual(result["gates"]["exact_scope_rls"]["status"],"blocked")
+                self.assertFalse(result["technical_evidence_complete"])
+                log[name]=True
+
+    def test_older_schema_cannot_bypass_new_checks(self):
+        self.clean_fixture()
+        self.data["schema"]=SCHEMA_V2
+        result=self.assess()
+        self.assertEqual(result["gates"]["dependency_audit"]["status"],"blocked")
+        self.assertEqual(result["gates"]["exact_scope_rls"]["status"],"blocked")
+        self.assertFalse(result["technical_evidence_complete"])
+
+    def test_v3_requires_explicit_urgency_and_candidate_binding(self):
+        del self.data["urgency"]
+        with self.assertRaises(ValueError):
+            self.assess()
+        self.data["urgency"]=None
+        self.data["candidate"]="b"*40
+        with self.assertRaises(ValueError):
+            self.assess()
 
 
 if __name__=="__main__":

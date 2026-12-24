@@ -20,6 +20,7 @@ REPO="hamdans76-ai/-estibaq-mvp"
 BRANCH="feature/estibaq-ai-core-v2"
 SCHEMA="estibaq-readiness-capture-v1"
 SCHEMA_V2="estibaq-readiness-capture-v2"
+SCHEMA_V3="estibaq-readiness-capture-v3"
 MAX_BYTES=256_000
 MAX_AGE=timedelta(hours=24)  # proposed conservative lab freshness policy
 SHA=re.compile(r"[0-9a-f]{40}\Z")
@@ -98,6 +99,11 @@ def _validate_workflow(capture,key,candidate,as_of):
                     "Run pip install pip-audit==2.10.1 bandit==1.9.4"),
         "rls":(),
     }[key]
+    if key=="security" and capture.get("schema")==SCHEMA_V3:
+        setup+=("Run python -m venv /tmp/estibaq-audit",
+                "Upgrade isolated audit environment installers",
+                "Enumerate every installed runtime dependency including installer tools",
+                "Run python -m pip install --upgrade 'pip==26.2' 'setuptools==84.1.0'")
     matching=[r for r in capture["runs"] if isinstance(r,dict) and r.get("path")==path]
     if len(matching)!=1:
         return None,_gate("blocked","missing_or_ambiguous_workflow")
@@ -163,6 +169,28 @@ def _validate_workflow(capture,key,candidate,as_of):
     return (r,j,by_name,summary),None
 
 
+def _complete_audit_coverage(log):
+    """Check the normalized exhaustive-audit log summary, not its provenance."""
+    coverage=log.get("audit_coverage")
+    counts={"enumerated_packages","audited_packages","skipped_packages",
+            "missing_packages","unexpected_packages","vulnerable_rows"}
+    if (type(coverage) is not dict or set(coverage)!=counts|{"pip_check_ok"}
+            or any(type(coverage[k]) is not int or coverage[k]<0 for k in counts)
+            or coverage["pip_check_ok"] is not True
+            or not _positive_int(coverage["enumerated_packages"])
+            or coverage["enumerated_packages"]!=coverage["audited_packages"]
+            or any(coverage[k]!=0 for k in ("skipped_packages","missing_packages","unexpected_packages"))
+            or type(log.get("dependency_findings")) is not int
+            or log["dependency_findings"]!=coverage["vulnerable_rows"]):
+        return None
+    ids=log.get("dependency_vulnerability_ids")
+    if (type(ids) is not list or any(not isinstance(x,str) or not x.strip() for x in ids)
+            or len(set(ids))!=len(ids) or len(ids)>coverage["vulnerable_rows"]
+            or bool(ids)!=bool(coverage["vulnerable_rows"])):
+        return None
+    return coverage
+
+
 def _technical(capture,candidate,as_of):
     gates={}
     for key in WORKFLOWS:
@@ -173,6 +201,8 @@ def _technical(capture,candidate,as_of):
                 gates["dependency_audit"]=dict(error)
             else:
                 gates[key]=error
+                if key=="rls":
+                    gates["exact_scope_rls"]=dict(error)
             continue
         r,j,steps,log=checked
         rid,jid=r["id"],j["id"]
@@ -191,15 +221,28 @@ def _technical(capture,candidate,as_of):
             ok=log.get("rls_lab_pass") is True
             gates[key]=_gate("passed" if ok else "blocked",
                              "reported_isolated_rls_pass" if ok else "missing_rls_log_marker",rid,jid)
+            exact=(capture.get("schema")==SCHEMA_V3 and ok
+                   and log.get("exact_scope_rls_pass") is True
+                   and log.get("rollback_completed") is True)
+            gates["exact_scope_rls"]=_gate("passed" if exact else "blocked",
+                             "reported_exact_scope_rls_and_rollback_pass" if exact else
+                             "exact_scope_rls_and_rollback_evidence_required",rid,jid)
         else:
             static=(steps["Static code audit"]=="success" and
                     type(log.get("static_findings")) is int and log["static_findings"]==0)
-            dep=(steps["Dependency vulnerability audit"]=="success" and
-                 type(log.get("dependency_findings")) is int and log["dependency_findings"]==0)
+            coverage=_complete_audit_coverage(log) if capture.get("schema")==SCHEMA_V3 else None
+            dep=(steps["Dependency vulnerability audit"]=="success" and coverage is not None
+                 and log["dependency_findings"]==0)
             gates["static_analysis"]=_gate("passed" if static else "blocked",
                                         "reported_zero_static_findings" if static else "static_audit_not_clear",rid,jid)
-            gates["dependency_audit"]=_gate("passed" if dep else "blocked",
-                                        "reported_zero_dependency_findings" if dep else "dependency_audit_not_clear",rid,jid)
+            reason=("reported_zero_dependency_findings_with_complete_coverage" if dep else
+                    "complete_audit_coverage_required" if coverage is None and
+                    steps["Dependency vulnerability audit"]=="success" else "dependency_audit_not_clear")
+            gates["dependency_audit"]=_gate("passed" if dep else "blocked",reason,rid,jid)
+            gates["dependency_audit"]["coverage_verified"]=coverage is not None
+            if coverage is not None:
+                gates["dependency_audit"]["audited_packages"]=coverage["audited_packages"]
+                gates["dependency_audit"]["dependency_findings"]=log["dependency_findings"]
     return gates
 
 
@@ -337,9 +380,9 @@ def assess(capture,*,candidate,pinned_digest,as_of):
         raise ValueError("untrusted or mismatched capture")
     capture=json.loads(raw)
     fields={"schema","repository","branch","candidate","captured_at","runs","holdout"}
-    if capture.get("schema")==SCHEMA_V2:
+    if capture.get("schema") in (SCHEMA_V2,SCHEMA_V3):
         fields.add("urgency")
-    if (set(capture)!=fields or capture["schema"] not in (SCHEMA,SCHEMA_V2)
+    if (set(capture)!=fields or capture["schema"] not in (SCHEMA,SCHEMA_V2,SCHEMA_V3)
             or capture["repository"]!=REPO or capture["branch"]!=BRANCH
             or capture["candidate"]!=candidate or type(capture["runs"]) is not list
             or len(capture["runs"])>20 or not _fresh(_time(capture["captured_at"]),as_of)):

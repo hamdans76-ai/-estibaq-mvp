@@ -1,0 +1,382 @@
+{
+  "schema": "estibaq-readiness-capture-v3",
+  "repository": "hamdans76-ai/-estibaq-mvp",
+  "branch": "feature/estibaq-ai-core-v2",
+  "candidate": "ea1098884d722bbfd8726de39c6882aaebd2156f",
+  "captured_at": "2026-12-24T09:05:07.923Z",
+  "runs": [
+    {
+      "id": 51550790900,
+      "path": ".github/workflows/core-v2-rls-lab.yml",
+      "name": "Estibaq V2 RLS lab",
+      "head_sha": "ea1098884d722bbfd8726de39c6882aaebd2156f",
+      "head_branch": "feature/estibaq-ai-core-v2",
+      "event": "push",
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "run_started_at": "2026-12-24T08:59:47Z",
+      "updated_at": "2026-12-24T09:00:17Z",
+      "repository": "hamdans76-ai/-estibaq-mvp",
+      "head_repository": "hamdans76-ai/-estibaq-mvp",
+      "total_jobs": 1,
+      "jobs": [
+        {
+          "id": 159322129059,
+          "name": "rls",
+          "run_id": 51550790900,
+          "run_attempt": 1,
+          "head_sha": "ea1098884d722bbfd8726de39c6882aaebd2156f",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-24T08:59:54Z",
+          "completed_at": "2026-12-24T09:00:16Z",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Initialize containers",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run psql -h 127.0.0.1 -U postgres -d estibaq_lab -f quality_lab/core_rls_lab.sql",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Stop containers",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ],
+          "log_summary": {
+            "rls_lab_pass": true,
+            "exact_scope_rls_pass": true,
+            "rollback_completed": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 51550790905,
+      "path": ".github/workflows/core-v2-security-audit.yml",
+      "name": "Estibaq V2 security audit",
+      "head_sha": "ea1098884d722bbfd8726de39c6882aaebd2156f",
+      "head_branch": "feature/estibaq-ai-core-v2",
+      "event": "push",
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "failure",
+      "run_started_at": "2026-12-24T08:59:47Z",
+      "updated_at": "2026-12-24T09:00:59Z",
+      "repository": "hamdans76-ai/-estibaq-mvp",
+      "head_repository": "hamdans76-ai/-estibaq-mvp",
+      "total_jobs": 1,
+      "jobs": [
+        {
+          "id": 159322127784,
+          "name": "audit",
+          "run_id": 51550790905,
+          "run_attempt": 1,
+          "head_sha": "ea1098884d722bbfd8726de39c6882aaebd2156f",
+          "status": "completed",
+          "conclusion": "failure",
+          "started_at": "2026-12-24T09:00:10Z",
+          "completed_at": "2026-12-24T09:00:58Z",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/setup-python@v5",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run python -m venv /tmp/estibaq-audit",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Upgrade isolated audit environment installers",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run /tmp/estibaq-audit/bin/pip install -r quality_lab/requirements-core-v2-lock.txt",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run /tmp/estibaq-audit/bin/pip freeze > /tmp/estibaq-resolved.txt",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run cat /tmp/estibaq-resolved.txt",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Enumerate every installed runtime dependency including installer tools",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run python -m pip install --upgrade 'pip==26.2' 'setuptools==84.1.0'",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pip install pip-audit==2.10.1 bandit==1.9.4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Dependency vulnerability audit",
+              "status": "completed",
+              "conclusion": "failure"
+            },
+            {
+              "name": "Static code audit",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/setup-python@v5",
+              "status": "completed",
+              "conclusion": "skipped"
+            },
+            {
+              "name": "Post Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ],
+          "log_summary": {
+            "dependency_findings": 1,
+            "dependency_vulnerability_ids": [
+              "CVE-2026-137940"
+            ],
+            "static_findings": 0,
+            "audit_coverage": {
+              "enumerated_packages": 76,
+              "audited_packages": 76,
+              "skipped_packages": 0,
+              "missing_packages": 0,
+              "unexpected_packages": 0,
+              "vulnerable_rows": 1,
+              "pip_check_ok": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 51550791025,
+      "path": ".github/workflows/core-v2-regression.yml",
+      "name": "Estibaq V2 regression",
+      "head_sha": "ea1098884d722bbfd8726de39c6882aaebd2156f",
+      "head_branch": "feature/estibaq-ai-core-v2",
+      "event": "push",
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "run_started_at": "2026-12-24T08:59:47Z",
+      "updated_at": "2026-12-24T09:00:58Z",
+      "repository": "hamdans76-ai/-estibaq-mvp",
+      "head_repository": "hamdans76-ai/-estibaq-mvp",
+      "total_jobs": 1,
+      "jobs": [
+        {
+          "id": 159322127092,
+          "name": "regression",
+          "run_id": 51550791025,
+          "run_attempt": 1,
+          "head_sha": "ea1098884d722bbfd8726de39c6882aaebd2156f",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-24T08:59:55Z",
+          "completed_at": "2026-12-24T09:00:57Z",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/setup-python@v5",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run python -m pip install -r quality_lab/requirements-core-v2-lock.txt",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run python -m unittest discover -v",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run python -m compileall -q quality_lab",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run python -m quality_lab.core_challenge_eval",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/setup-python@v5",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ],
+          "log_summary": {
+            "test_executions": 896,
+            "duration_seconds": 17.19,
+            "unittest_ok": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 51550790917,
+      "path": ".github/workflows/core-v2-browser.yml",
+      "name": "Estibaq V2 browser",
+      "head_sha": "ea1098884d722bbfd8726de39c6882aaebd2156f",
+      "head_branch": "feature/estibaq-ai-core-v2",
+      "event": "push",
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "run_started_at": "2026-12-24T08:59:47Z",
+      "updated_at": "2026-12-24T09:00:49Z",
+      "repository": "hamdans76-ai/-estibaq-mvp",
+      "head_repository": "hamdans76-ai/-estibaq-mvp",
+      "total_jobs": 1,
+      "jobs": [
+        {
+          "id": 159322127827,
+          "name": "browser",
+          "run_id": 51550790917,
+          "run_attempt": 1,
+          "head_sha": "ea1098884d722bbfd8726de39c6882aaebd2156f",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-24T08:59:54Z",
+          "completed_at": "2026-12-24T09:00:49Z",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/setup-python@v5",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pip install streamlit playwright",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run python -m playwright install --with-deps chromium",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run PYTHONPATH=. python -m streamlit run quality_lab/core_pipeline_preview.py --server.headless true --server.address 127.0.0.1 > /tmp/estibaq.log 2>&1 &",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Stage H institutional pilot preview",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/setup-python@v5",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ],
+          "log_summary": {
+            "stage_h_viewports": [
+              "1280x800",
+              "390x844"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "holdout": null,
+  "urgency": null
+}
