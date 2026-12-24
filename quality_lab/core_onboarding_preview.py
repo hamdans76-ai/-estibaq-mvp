@@ -1,4 +1,5 @@
 """Local-only guided synthetic onboarding; never expose as a live login."""
+import json
 import sqlite3
 import streamlit as st
 from quality_lab.core_onboarding import CHANNELS, OPERATOR, ROLES
@@ -11,6 +12,7 @@ STATUS={"pending":"بانتظار المراجعة","approved":"معتمد","rev
 TIERS={"orange":"برتقالي","red":"أحمر","yellow":"أصفر"}
 
 def render():
+    st.markdown('<style>[data-testid="stAppViewContainer"]{direction:rtl;text-align:right;overflow-wrap:anywhere}</style>',unsafe_allow_html=True)
     st.title("استباق | انضمام منشأة")
     st.caption("مختبر محلي ببيانات اصطناعية فقط. اختيار الأدوار هنا محاكاة وليس دخولاً مؤسسياً حقيقياً.")
     if "onboarding_demo" not in st.session_state:
@@ -110,8 +112,15 @@ def render():
         st.write("BGE-M3: "+("تشخيص فقط" if r["semantic"]["dimensions"] else "غير مهيأ في هذه الجلسة"))
     for aid,issue,tier,status,recorded,result in report["alerts"]:
         st.write(f"{issue} | {TIERS.get(tier,tier)} | {STATUS.get(status,status)}")
-        if recorded:st.write(recorded)
-        if result:st.write(result)
+        if recorded:
+            details=json.loads(recorded)
+            st.write("المعالجة: "+details["action"])
+            st.caption("دليل الإجراء: "+details["evidence"])
+        if result:
+            outcome=json.loads(result)
+            st.write(f"العدد قبل المعالجة: {outcome['before']} | بعد المعالجة: {outcome['after']}")
+            st.write(f"الفرق المرصود: {outcome['observed_change']}")
+            st.caption("مرجع المراجعة: "+outcome["evidence"])
         if role==ANALYST and status=="pending":
             with st.form("act-"+aid):
                 description=st.text_input("إجراء المعالجة الاصطناعي","مراجعة الطلبات")

@@ -157,19 +157,31 @@ jobs:
         run: |
           PYTHONPATH=. python -m streamlit run quality_lab/core_onboarding_preview.py --server.headless true --server.address 127.0.0.1 --server.port 8503 > /tmp/estibaq-onboarding.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          trap 'rc=$?; if [ "$rc" -ne 0 ]; then cat /tmp/estibaq-onboarding.log; fi; kill "$pid" 2>/dev/null || true; exit "$rc"' EXIT
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:8503/_stcore/health; then break; fi
             sleep 1
           done
           python - <<'PY'
           from playwright.sync_api import sync_playwright, expect
-          def select(page, box, label):
-              box.click()
-              page.get_by_role("option",name=label,exact=True).click()
-          def click(page,label):
+          def select(page, field, label):
+              widget=page.get_by_test_id("stSelectbox").filter(has=page.get_by_text(field,exact=True))
+              expect(widget).to_have_count(1)
+              if widget.get_by_text(label,exact=True).is_visible():
+                  return
+              widget.get_by_role("combobox").click()
+              option=page.get_by_role("option",name=label,exact=True)
+              try:
+                  option.click(timeout=10000)
+              except Exception:
+                  print("SELECT FIELD:",field,"OPTIONS:",page.get_by_role("option").all_text_contents())
+                  raise
+              expect(widget.get_by_text(label,exact=True)).to_be_visible()
+          def click(page,label,verification=None):
               page.get_by_role("button",name=label,exact=True).click()
               expect(page.get_by_text("تم حفظ العملية في المختبر",exact=True)).to_be_visible(timeout=20000)
+              if verification:
+                  expect(page.get_by_text(verification,exact=True)).to_be_visible(timeout=20000)
           with sync_playwright() as p:
               browser=p.chromium.launch()
               for width,height in [(1280,800),(390,844)]:
@@ -177,26 +189,26 @@ jobs:
                   page.goto("http://127.0.0.1:8503")
                   expect(page.get_by_role("heading",name="استباق | انضمام منشأة")).to_be_visible(timeout=30000)
                   click(page,"فتح حساب تجريبي")
-                  select(page,page.get_by_role("combobox").first,"مسؤول المنشأة")
-                  for label in ["إضافة فرع","إضافة قسم","إضافة خدمة"]:
-                      click(page,label)
+                  select(page,"هوية المختبر","مسؤول المنشأة")
+                  for label,verification in [("إضافة فرع","الفروع: فرع تجريبي"),("إضافة قسم","الأقسام: العمليات"),("إضافة خدمة","الخدمات: التوصيل")]:
+                      click(page,label,verification)
                   for principal,grant in [("محلل الشكاوى","analyst"),("معتمد المصدر","source_approver"),("مراجع المعالجة","reviewer"),("قارئ التقارير","viewer")]:
-                      select(page,page.get_by_role("combobox").nth(1),principal)
-                      select(page,page.get_by_role("combobox").nth(2),grant)
-                      click(page,"منح الصلاحية")
-                  click(page,"تسجيل المصدر للمراجعة")
-                  select(page,page.get_by_role("combobox").first,"معتمد المصدر")
-                  click(page,"اعتماد المصدر")
-                  select(page,page.get_by_role("combobox").first,"مسؤول المنشأة")
+                      select(page,"المسؤول",principal)
+                      select(page,"الصلاحية",grant)
+                      click(page,"منح الصلاحية",f"{principal} | {grant} | ممنوحة")
+                  click(page,"تسجيل المصدر للمراجعة","الدعم التجريبي | support | بانتظار المراجعة")
+                  select(page,"هوية المختبر","معتمد المصدر")
+                  click(page,"اعتماد المصدر","الدعم التجريبي | support | معتمد")
+                  select(page,"هوية المختبر","مسؤول المنشأة")
                   click(page,"بدء الفترة التجريبية")
-                  select(page,page.get_by_role("combobox").first,"محلل الشكاوى")
-                  click(page,"إدخال خمس شكاوى اصطناعية")
+                  select(page,"هوية المختبر","محلل الشكاوى")
+                  click(page,"إدخال خمس شكاوى اصطناعية","الشكاوى الجديدة: 5")
                   click(page,"تشغيل المحركين المحليين")
                   expect(page.get_by_text("delivery_delay | برتقالي | بانتظار المراجعة",exact=True)).to_be_visible()
                   click(page,"حفظ إجراء المعالجة")
-                  select(page,page.get_by_role("combobox").first,"مراجع المعالجة")
+                  select(page,"هوية المختبر","مراجع المعالجة")
                   click(page,"مراجعة نتيجة المعالجة")
-                  select(page,page.get_by_role("combobox").first,"قارئ التقارير")
+                  select(page,"هوية المختبر","قارئ التقارير")
                   expect(page.get_by_text("delivery_delay | برتقالي | تمت المراجعة",exact=True)).to_be_visible()
                   assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
                   print(f"ESTIBAQ_ONBOARDING_BROWSER_PASS {width}x{height}")
