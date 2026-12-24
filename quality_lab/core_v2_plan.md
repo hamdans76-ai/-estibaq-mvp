@@ -263,3 +263,7 @@ Exact candidate 5f502af74a908c5a2ca9e489a7fee4e284c4594a: Unix RPC and all 1,017
 
 
 Diagnostic candidate 61ab5468086d5b27f132996a0cc6ee87538076bd completed 1017 tests (25.103s), but exact run 51588012050 captured gateway startup PermissionError writing /lab/run readiness temp file. Fix the image's /lab ownership before USER, require an authenticated-by-local-filesystem provisioning marker on the run volume to avoid an empty-volume reinitialization, and restrict extra CHOWN/DAC_OVERRIDE capability to the one-time synthetic root provisioner; gateway remains non-root, read-only rootfs, no capabilities or external ports. Seven targeted TCP-test tests pass after correction (10.443s). Unix and container smoke need exact-candidate verification. This correction does not weaken any release, identity, data or audit gate.
+
+
+First-organization onboarding lab: add persistent synthetic-only account/hierarchy, scoped assignments, independent source approval, timed pilot, idempotent intake, local parallel risk plus optional semantic diagnostic, review-only alerts and independent outcome. Guided Arabic preview and exact branch CI tests. No production provisioning, live IdP or actual source connection; no GPT call, no model or final MVP approval. See quality_lab/core_onboarding_ar.md. Ten local signed-token/SQLite tests passed on 2026-12-24; exact branch CI and actual BGE diagnostic remain pending until run logs. Human evaluation, Pillow, authorized actual original-engine comparison and institution-specific pilot remain external evidence gates.
+

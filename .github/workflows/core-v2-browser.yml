@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install streamlit playwright
+      - run: pip install streamlit playwright PyJWT==2.15.1 cryptography==51.0.1
       - run: python -m playwright install --with-deps chromium
       - run: |
           PYTHONPATH=. python -m streamlit run quality_lab/core_pipeline_preview.py --server.headless true --server.address 127.0.0.1 > /tmp/estibaq.log 2>&1 &
@@ -153,3 +153,54 @@ jobs:
                   page.close()
               browser.close()
           PY
+      - name: First organization onboarding navigation and workflow
+        run: |
+          PYTHONPATH=. python -m streamlit run quality_lab/core_onboarding_preview.py --server.headless true --server.address 127.0.0.1 --server.port 8503 > /tmp/estibaq-onboarding.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8503/_stcore/health; then break; fi
+            sleep 1
+          done
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright, expect
+          def select(page, box, label):
+              box.click()
+              page.get_by_role("option",name=label,exact=True).click()
+          def click(page,label):
+              page.get_by_role("button",name=label,exact=True).click()
+              expect(page.get_by_text("تم حفظ العملية في المختبر",exact=True)).to_be_visible(timeout=20000)
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              for width,height in [(1280,800),(390,844)]:
+                  page=browser.new_page(viewport={"width":width,"height":height})
+                  page.goto("http://127.0.0.1:8503")
+                  expect(page.get_by_role("heading",name="استباق | انضمام منشأة")).to_be_visible(timeout=30000)
+                  click(page,"فتح حساب تجريبي")
+                  select(page,page.get_by_role("combobox").first,"مسؤول المنشأة")
+                  for label in ["إضافة فرع","إضافة قسم","إضافة خدمة"]:
+                      click(page,label)
+                  for principal,grant in [("محلل الشكاوى","analyst"),("معتمد المصدر","source_approver"),("مراجع المعالجة","reviewer"),("قارئ التقارير","viewer")]:
+                      select(page,page.get_by_role("combobox").nth(1),principal)
+                      select(page,page.get_by_role("combobox").nth(2),grant)
+                      click(page,"منح الصلاحية")
+                  click(page,"تسجيل المصدر للمراجعة")
+                  select(page,page.get_by_role("combobox").first,"معتمد المصدر")
+                  click(page,"اعتماد المصدر")
+                  select(page,page.get_by_role("combobox").first,"مسؤول المنشأة")
+                  click(page,"بدء الفترة التجريبية")
+                  select(page,page.get_by_role("combobox").first,"محلل الشكاوى")
+                  click(page,"إدخال خمس شكاوى اصطناعية")
+                  click(page,"تشغيل المحركين المحليين")
+                  expect(page.get_by_text("delivery_delay | برتقالي | بانتظار المراجعة",exact=True)).to_be_visible()
+                  click(page,"حفظ إجراء المعالجة")
+                  select(page,page.get_by_role("combobox").first,"مراجع المعالجة")
+                  click(page,"مراجعة نتيجة المعالجة")
+                  select(page,page.get_by_role("combobox").first,"قارئ التقارير")
+                  expect(page.get_by_text("delivery_delay | برتقالي | تمت المراجعة",exact=True)).to_be_visible()
+                  assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+                  print(f"ESTIBAQ_ONBOARDING_BROWSER_PASS {width}x{height}")
+                  page.close()
+              browser.close()
+          PY
+

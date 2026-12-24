@@ -14,6 +14,16 @@ from quality_lab.core_pipeline import run
 from quality_lab.core_knowledge import Document
 
 def render(st):
+    if st.session_state.get("show_onboarding",False):
+        if st.button("العودة إلى المحرك الموحد"):
+            st.session_state.show_onboarding=False
+            st.rerun()
+        from quality_lab.core_onboarding_preview import render as onboarding_render
+        onboarding_render()
+        return
+    if st.button("انضمام منشأة | المختبر"):
+        st.session_state.show_onboarding=True
+        st.rerun()
     st.markdown('<style>[data-testid="stAppViewContainer"]{direction:rtl;text-align:right}</style>',unsafe_allow_html=True)
     st.title('استباق | المحرك الموحد')
     st.warning('بيانات اصطناعية فقط')
@@ -248,3 +258,4 @@ def render(st):
 if __name__=='__main__':
     import streamlit as st
     render(st)
+

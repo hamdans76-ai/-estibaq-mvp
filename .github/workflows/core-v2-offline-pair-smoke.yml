@@ -2,7 +2,7 @@ name: Estibaq V2 offline pair smoke
 on:
   push:
     branches: [feature/estibaq-ai-core-v2]
-    paths: ['.github/workflows/core-v2-offline-pair-smoke.yml', 'quality_lab/core_pair_offline.py', 'quality_lab/core_pair_offline_smoke.py']
+    paths: ['.github/workflows/core-v2-offline-pair-smoke.yml', 'quality_lab/core_pair_offline.py', 'quality_lab/core_pair_offline_smoke.py', 'quality_lab/core_onboarding*.py']
 permissions:
   contents: read
 jobs:
@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install transformers==4.56.2 sentencepiece
+      - run: pip install transformers==4.56.2 sentencepiece PyJWT==2.15.1 cryptography==51.0.1
       - name: Fetch only pinned model files before isolation (no review data)
         run: |
           python - <<'PY'
@@ -43,9 +43,14 @@ jobs:
         run: |
           sudo unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups \
             "$(command -v python)" -m quality_lab.core_pair_offline_smoke "$BGE_PRIVATE_DIR" "$BGE_SNAPSHOT_SHA"
+      - name: Real BGE diagnostic through synthetic institutional onboarding
+        run: |
+          sudo unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups \
+            "$(command -v python)" -m quality_lab.core_onboarding_bge_smoke "$BGE_PRIVATE_DIR" "$BGE_SNAPSHOT_SHA"
       - name: Delete temporary model copy
         if: always()
         run: |
           if [ -n "${BGE_PRIVATE_DIR:-}" ] && [[ "$BGE_PRIVATE_DIR" == /tmp/estibaq-bge-* ]]; then
             rm -r -- "$BGE_PRIVATE_DIR"
           fi
+

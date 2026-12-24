@@ -1,0 +1,141 @@
+"""Actual signed requests, SQLite boundaries, and local risk execution."""
+import sqlite3
+import unittest
+from datetime import datetime,timedelta,timezone
+
+from cryptography.hazmat.primitives.asymmetric import rsa
+from quality_lab.core_onboarding_demo import (DemoLab,records,OPERATOR,OWNER,ANALYST,APPROVER,REVIEWER,VIEWER,TENANT,SERVICE,SOURCE,PILOT)
+
+class OnboardingTests(unittest.TestCase):
+    def setUp(self):
+        self.now=datetime(2026,12,24,10,tzinfo=timezone.utc)
+        self.lab=DemoLab(clock=lambda:self.now)
+        self.addCleanup(self.lab.close)
+        self.a=self.lab.api
+        self.t=self.lab.token
+        self.lab.provision()
+
+    def ingest(self,rows=None):
+        return self.a.ingest(self.t(ANALYST),TENANT,SERVICE,PILOT,SOURCE,records() if rows is None else rows)
+
+    def run_review(self):
+        return self.a.analyze(self.t(ANALYST),TENANT,SERVICE,PILOT,"support")
+
+    def report(self,role=VIEWER):
+        return self.a.report(self.t(role),TENANT,SERVICE)
+
+    def active(self):
+        self.lab.start()
+        self.ingest()
+
+    def test_complete_lifecycle_persisted(self):
+        self.active()
+        outcome=self.run_review()
+        self.assertEqual(outcome["accepted"],5)
+        self.assertEqual(outcome["legacy_missing"],5)
+        self.assertEqual(outcome["local_arms"],["legacy_structured","candidate_text"])
+        self.assertEqual(outcome["candidate"]["candidates"],[dict(issue="delivery_delay",distinct_author_tokens=5,tier="orange")])
+        self.assertFalse(outcome["release_authorized"])
+        self.assertEqual(self.run_review(),outcome)
+        alert=self.report()["alerts"][0][0]
+        self.a.record_action(self.t(ANALYST),TENANT,SERVICE,alert,"مراجعة طلبات التوصيل","synthetic-action-ref")
+        self.a.verify_action(self.t(REVIEWER),TENANT,SERVICE,alert,5,2,"synthetic-outcome-ref")
+        self.assertEqual(self.report()["reviewed"],1)
+        self.assertIn('"observed_change":-3',self.report()["alerts"][0][-1])
+        self.assertIn('"causal_effect_established":false',self.report()["alerts"][0][-1])
+        self.assertEqual(self.lab.reopen().report(self.t(VIEWER),TENANT,SERVICE),self.report())
+        self.a.end_pilot(self.t(OWNER),TENANT,SERVICE,PILOT)
+        with self.assertRaises(PermissionError):self.ingest()
+
+    def test_requires_source_approval_and_roles(self):
+        with self.assertRaises(PermissionError):self.a.start_pilot(self.t(OWNER),TENANT,SERVICE,PILOT,14)
+        with self.assertRaises(PermissionError):self.a.approve_source(self.t(OWNER),TENANT,SERVICE,SOURCE)
+        self.a.approve_source(self.t(APPROVER),TENANT,SERVICE,SOURCE)
+        self.a.assign(self.t(OWNER),TENANT,SERVICE,REVIEWER,"reviewer",False)
+        self.a.assign(self.t(OWNER),TENANT,SERVICE,ANALYST,"reviewer")
+        with self.assertRaises(PermissionError):self.a.start_pilot(self.t(OWNER),TENANT,SERVICE,PILOT,14)
+
+    def test_isolation_service_and_tenant(self):
+        self.active()
+        second="pilot-demo-other"
+        owner2="synthetic-owner-other"
+        analyst2="synthetic-analyst-other"
+        for principal in (owner2,analyst2):self.a.register_identity(self.t(OPERATOR),principal)
+        self.lab.provision(second,owner2,analyst2)
+        self.lab.start(second,owner2)
+        self.a.ingest(self.t(analyst2),second,SERVICE,PILOT,SOURCE,records(("secret synthetic sibling",)))
+        self.a.add_service(self.t(OWNER),TENANT,"dept-1","sibling","خدمة ثانية")
+        for tenant,service in ((second,SERVICE),(TENANT,"sibling")):
+            with self.assertRaises(PermissionError):self.a.report(self.t(ANALYST),tenant,service)
+            with self.assertRaises(PermissionError):self.a.analyze(self.t(ANALYST),tenant,service,PILOT,"support")
+        self.assertEqual(self.run_review()["accepted"],5)
+        self.assertEqual(self.a.report(self.t(owner2),second,SERVICE)["runs"],[])
+        with self.assertRaises(PermissionError):self.a.add_branch(self.t(OWNER),second,"x","x")
+
+    def test_idempotence_and_atomic_conflict(self):
+        self.active()
+        self.assertEqual(self.ingest(),0)
+        conflict=records(("changed",))[0]
+        with self.assertRaises(ValueError):self.ingest(records(("new",),8)+(conflict,))
+        self.assertEqual(self.run_review()["accepted"],5)
+        with self.assertRaises(ValueError):self.ingest((dict(records(("x",),8)[0],synthetic=False),))
+
+    def test_revocation_and_expiry(self):
+        self.active()
+        self.run_review()
+        self.a.revoke_source(self.t(APPROVER),TENANT,SERVICE,SOURCE)
+        with self.assertRaises(PermissionError):self.ingest()
+        with self.assertRaises(ValueError):self.run_review()
+        self.a.assign(self.t(OWNER),TENANT,SERVICE,VIEWER,"viewer",False)
+        with self.assertRaises(PermissionError):self.report()
+        self.a.revoke_identity(self.t(OPERATOR),ANALYST)
+        with self.assertRaises(PermissionError):self.run_review()
+
+    def test_wrong_key_expired_identity(self):
+        wrong=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+        for token in (self.lab.token(OWNER,key=wrong),self.lab.token(OWNER,offset=-121),self.t("synthetic-unknown")):
+            with self.assertRaises(PermissionError):self.a.structure(token,TENANT)
+
+    def test_independent_review_and_approver_minimal_view(self):
+        self.active()
+        self.run_review()
+        self.assertEqual(self.report(APPROVER)["runs"],[])
+        alert=self.report()["alerts"][0][0]
+        with self.assertRaises(PermissionError):self.a.record_action(self.t(VIEWER),TENANT,SERVICE,alert,"x","ref")
+        self.a.assign(self.t(OWNER),TENANT,SERVICE,ANALYST,"reviewer")
+        self.a.record_action(self.t(ANALYST),TENANT,SERVICE,alert,"x","ref")
+        with self.assertRaises(PermissionError):self.a.verify_action(self.t(ANALYST),TENANT,SERVICE,alert,5,2,"ref")
+        self.assertEqual(self.report()["pending"],1)
+
+    def test_sliding_window_and_pilot_expiry(self):
+        self.active()
+        self.run_review()
+        self.now+=timedelta(hours=25)
+        with self.assertRaises(ValueError):self.run_review()
+        self.now+=timedelta(days=15)
+        with self.assertRaises(PermissionError):self.ingest()
+        self.a.start_pilot(self.t(OWNER),TENANT,SERVICE,"pilot-2",14)
+        self.assertEqual([x[3] for x in self.report()["pilots"]],["closed","active"])
+
+    def test_semantic_uses_exact_batch_and_failure_rolls_back(self):
+        self.active()
+        calls=[]
+        def encoder(texts):
+            calls.append(texts)
+            return [[1]+[0]*1023 for _ in texts]
+        self.a=self.lab.reopen(encoder)
+        r=self.run_review()
+        self.assertEqual(calls,[["طلبي ما وصل"]*5])
+        self.assertEqual(r["semantic"]["count"],10)
+        self.assertEqual(r["semantic"]["status"],"encoder_diagnostic_only")
+        self.ingest(records(("الجديد",),8))
+        self.a=self.lab.reopen(lambda texts:[[1] for _ in texts])
+        with self.assertRaises(ValueError):self.run_review()
+        self.assertEqual(len(self.report()["runs"]),1)
+
+    def test_duplicate_organization_and_bad_hierarchy(self):
+        with self.assertRaises(sqlite3.IntegrityError):self.a.create_org(self.t(OPERATOR),TENANT,"other",OWNER)
+        with self.assertRaises(PermissionError):self.a.add_department(self.t(OWNER),TENANT,"not-a-branch","d","d")
+        with self.assertRaises(ValueError):self.a.create_org(self.t(OPERATOR),"real-customer","Real",OWNER)
+
+if __name__=="__main__":unittest.main()
