@@ -111,7 +111,16 @@ def render():
         st.write(f"السجلات المقبولة: {r['accepted']} | مخرجات GPT الأصلية غير المتاحة: {r['legacy_missing']}")
         st.write("BGE-M3: "+("تشخيص فقط" if r["semantic"]["dimensions"] else "غير مهيأ في هذه الجلسة"))
     for aid,issue,tier,status,recorded,result in report["alerts"]:
-        st.write(f"{issue} | {TIERS.get(tier,tier)} | {STATUS.get(status,status)}")
+        with st.container(border=True):
+            st.markdown("#### بطاقة الإنذار")
+            st.text(issue)
+            severity, state = st.columns(2)
+            severity.metric("درجة الخطورة", TIERS.get(tier,tier))
+            state.metric("حالة المراجعة", STATUS.get(status,status))
+            st.caption("معرّف الإنذار: "+aid)
+            st.caption("النطاق: الخدمة المصرح بها في المختبر")
+            st.info("الثقة وزمن السبق وخط الأساس: غير مقاسة في هذا التقرير. لا تُستنتج من درجة الخطورة.")
+            st.caption("الأسباب المحتملة تحتاج أدلة مستقلة. لا يمثل الإنذار إثباتاً سببياً.")
         if recorded:
             details=json.loads(recorded)
             st.write("المعالجة: "+details["action"])
