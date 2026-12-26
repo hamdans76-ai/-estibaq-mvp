@@ -29,10 +29,10 @@ def render_locations():
     account=st.selectbox("الحساب",[None]+ids,format_func=lambda k:registry["accounts"][k]["name"] if k else "جميع الحسابات",key="geo_account_"+str(city)+"_"+str(branch))
     result=snapshot(registry,connections,signals,account=account,**args)
     cov=result["coverage"]
+    from quality_lab.connect_visual import ring
     for col,label,key in zip(st.columns(2),("اتصال الحسابات","حداثة المزامنة"),("connected","fresh")):
         col.metric(label,f'{cov[key]} / {cov["total"]}')
-        if cov["total"]:
-            col.progress(cov[key]/cov["total"])
+        col.markdown(ring(label,cov[key]/cov["total"] if cov["total"] else None,"#39D6BE" if key=="connected" else "#EAB308"),unsafe_allow_html=True)
     st.write({"urgent_review":"مراجعة عاجلة","review":"مراجعة","no_observed_signal":"لا خطر محلي مرصود"}[result["risk"]])
     if any(e["severity"]=="critical" for e in result["unassigned_context"]):
         st.warning("إشارة حرجة مركزية غير مسندة للفرع — مراجعة عاجلة على المستوى المركزي")
