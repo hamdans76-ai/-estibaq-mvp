@@ -23,3 +23,20 @@ class ConnectCoverageTests(unittest.TestCase):
     def test_future_sync(self):
         with self.assertRaises(ValueError):
             self.run_summary([self.row("a",hours=-1)])
+
+    def test_scoped_risk(self):
+        from quality_lab.connect_coverage import scoped_snapshot
+        targets=[dict(self.row("google",hours=30),branch="riyadh",account="a"),
+                 dict(self.row("google"),branch="arar",account="b")]
+        signals=[dict(tenant="demo",synthetic=True,branch="riyadh",account="a",
+                      channel="google",id="s1",severity="critical",available_at=self.now)]
+        def snap(**kw):
+            return scoped_snapshot(targets,signals,tenant="demo",roles={"analyst"},as_of=self.now,**kw)
+        r=snap(branch="riyadh")
+        self.assertEqual((r["risk"],r["observation"]),("urgent_review","limited"))
+        self.assertEqual(r["coverage"]["fresh"],0)
+        a=snap(account="b")
+        self.assertEqual((a["risk"],a["coverage"]["fresh"]),("no_observed_signal",1))
+        self.assertFalse(a["safety_established"])
+        self.assertEqual(snap(branch="unknown")["observation"],"limited")
+        self.assertEqual(snap()["coverage"]["total"],2)
