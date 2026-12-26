@@ -10,6 +10,7 @@ class SharedNavigationTests(unittest.TestCase):
         app.radio[0].set_value("التحقق والجودة").run()
         self.assertFalse(app.exception)
         self.assertTrue(any("لا حادث مطابق" in x.value for x in app.info))
+        self.assertTrue(any("سياق الرصد المحفوظ | المدينة: جدة" in x.value for x in app.caption))
         app.radio[0].set_value("تهيئة المنشأة").run()
         next(x for x in app.button if x.label=="تطبيق نطاق الرصد التجريبي").click().run()
         self.assertFalse(app.exception)
