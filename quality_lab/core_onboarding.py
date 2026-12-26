@@ -355,6 +355,8 @@ class Onboarding:
             raise ValueError("invalid pilot duration")
         with self._tx(token) as (db,a,n):
             self._owner(db,a,tenant);self._service(db,tenant,service)
+            if not self._intake_readiness(db,tenant,service)["lab_ready"]:
+                raise PermissionError("intake readiness required")
             _one(db,"SELECT id FROM source WHERE tenant=? AND service=? AND status='approved'",(tenant,service))
             active={role:{r[0] for r in db.execute("SELECT r.principal FROM role r JOIN identity i ON i.principal=r.principal WHERE r.tenant=? AND r.service=? AND r.role=? AND r.enabled=1 AND i.enabled=1",(tenant,service,role))} for role in ("analyst","reviewer")}
             if not any(x!=y for x in active["analyst"] for y in active["reviewer"]):
