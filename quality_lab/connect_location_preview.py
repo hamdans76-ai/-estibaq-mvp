@@ -41,6 +41,7 @@ def render_locations():
     result=snapshot(registry,connections,signals,account=account,**args)
     from quality_lab.connect_shared_selection import selection
     st.session_state["connect_shared_selection"]=selection(registry,tenant="demo",roles=roles,city=city,branch=branch,account=account)
+    st.session_state["connect_scope_labels"]={k:registry[group][v]["name"] if v is not None else "الكل" for k,group,v in (("city","cities",city),("branch","branches",branch),("account","accounts",account))}
     cov=result["coverage"]
     from quality_lab.connect_visual import ring
     for col,label,key in zip(st.columns(2),("اتصال الحسابات","حداثة المزامنة"),("connected","fresh")):
