@@ -9,3 +9,5 @@ class SignedProfileUITests(unittest.TestCase):
         app.button(key="signed_profile_test").click().run()
         self.assertFalse(app.exception)
         self.assertTrue(any("نجح الحفظ والاسترجاع بالهوية الموقعة" in x.value for x in app.success))
+
+        self.assertTrue(any("تم اختبار حفظ 3 من الفروع المختارة" in x.value for x in app.caption))
