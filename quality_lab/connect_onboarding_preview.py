@@ -67,6 +67,20 @@ def render_onboarding():
             if key=="geo_city" or key.startswith(("geo_branch_","geo_account_")):
                 del st.session_state[key]
         st.success("تم تطبيق النطاق في جلسة الاختبار فقط")
+    with st.expander("اختبار الحفظ المؤسسي الموقع"):
+        st.caption("قاعدة مؤقتة مستقلة وهوية اصطناعية، لا تستخدم بيانات حقيقية")
+        if st.button("اختبار حفظ الملف واسترجاعه",disabled=draft is None,key="signed_profile_test"):
+            from quality_lab.core_onboarding_demo import DemoLab,OWNER,TENANT
+            lab=DemoLab()
+            try:
+                lab.provision()
+                saved=lab.api.save_profile(lab.token(OWNER),TENANT,draft["name"],draft["country"],draft["sector"],draft["declared_branch_count"])
+                restored=lab.reopen().read_profile(lab.token(OWNER),TENANT)
+                if restored!=saved:
+                    raise RuntimeError("profile roundtrip mismatch")
+                st.success("نجح الحفظ والاسترجاع بالهوية الموقعة في المختبر")
+            finally:
+                lab.close()
     applied=st.session_state.get("connect_lab_scope")
     if applied is not None:
         from quality_lab.connect_intake_readiness import readiness
