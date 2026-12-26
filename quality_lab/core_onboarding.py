@@ -34,6 +34,7 @@ SCHEMA="""
 CREATE TABLE identity(subject TEXT PRIMARY KEY,principal TEXT UNIQUE NOT NULL,enabled INTEGER NOT NULL);
 CREATE TABLE revoked_token(jti TEXT PRIMARY KEY);
 CREATE TABLE org(tenant TEXT PRIMARY KEY,name TEXT NOT NULL,owner TEXT NOT NULL REFERENCES identity(principal));
+CREATE TABLE org_profile(tenant TEXT PRIMARY KEY REFERENCES org, payload TEXT NOT NULL);
 CREATE TABLE branch(tenant TEXT NOT NULL REFERENCES org, id TEXT NOT NULL,name TEXT NOT NULL,PRIMARY KEY(tenant,id));
 CREATE TABLE department(tenant TEXT NOT NULL,branch TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,
  PRIMARY KEY(tenant,id),FOREIGN KEY(tenant,branch) REFERENCES branch(tenant,id));
@@ -207,6 +208,22 @@ class Onboarding:
                 raise ValueError("organization limit")
             db.execute("INSERT INTO org VALUES (?,?,?)",(tenant,name,owner))
             self._event(db,actor,now,tenant,"","organization_created",tenant)
+
+    def save_profile(self,token,tenant,name,country,sector,branch_count):
+        from quality_lab.connect_org_profile import profile
+        with self._tx(token) as (db,a,n):
+            self._owner(db,a,tenant)
+            data=profile(name,country,sector,branch_count,tenant=tenant,roles={"owner"})
+            db.execute("INSERT INTO org_profile VALUES (?,?) ON CONFLICT(tenant) DO UPDATE SET payload=excluded.payload",(tenant,_canonical(data)))
+            db.execute("UPDATE org SET name=? WHERE tenant=?",(data["name"],tenant))
+            self._event(db,a,n,tenant,"","profile_saved",tenant)
+            return data
+
+    def read_profile(self,token,tenant):
+        with self._tx(token) as (db,a,n):
+            self._owner(db,a,tenant)
+            row=db.execute("SELECT payload FROM org_profile WHERE tenant=?",(tenant,)).fetchone()
+            return json.loads(row[0]) if row else None
 
     def add_branch(self,token,tenant,id,name):
         _slug(id);_text(name)
