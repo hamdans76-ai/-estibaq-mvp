@@ -297,6 +297,18 @@ class Onboarding:
                        (tenant,service,principal,role,int(enabled)))
             self._event(db,a,n,tenant,service,"role_granted" if enabled else "role_revoked",principal+":"+role)
 
+    def source_scope(self,token,tenant,service):
+        """Read authoritative source hierarchy without inferring customer location."""
+        with self._tx(token) as (db,a,n):
+            self._allowed(db,a,tenant,service,ROLES,owner=True)
+            rows=db.execute("""SELECT s.id,s.channel,s.status,v.id,d.id,b.id,c.city
+                FROM source s JOIN service v ON v.tenant=s.tenant AND v.id=s.service
+                JOIN department d ON d.tenant=v.tenant AND d.id=v.department
+                JOIN branch b ON b.tenant=d.tenant AND b.id=d.branch
+                LEFT JOIN branch_city c ON c.tenant=b.tenant AND c.branch=b.id
+                WHERE s.tenant=? AND s.service=? ORDER BY s.id""",(tenant,service)).fetchall()
+            return [dict(zip(("source","channel","status","service","department","branch","city"),row)) for row in rows]
+
     def register_source(self,token,tenant,service,id,channel,name,permission_ref):
         _slug(id);_text(name);_text(permission_ref)
         if channel not in CHANNELS:
