@@ -81,7 +81,10 @@ def render_onboarding():
                     lab.api.import_branches(lab.token(OWNER),TENANT,branches)
                     if lab.reopen().import_branches(lab.token(OWNER),TENANT,branches)!=0:
                         raise RuntimeError("branch roundtrip mismatch")
-                st.caption(f"تم اختبار حفظ {len(branches)} من الفروع المختارة دون تكرار")
+                actual=lab.reopen().structure(lab.token(OWNER),TENANT)["branches"]
+                if sorted(actual)!=sorted(branches):
+                    raise RuntimeError("unexpected persisted branches")
+                st.caption(f"تم اختبار حفظ {len(actual)} من الفروع المختارة دون تكرار")
                 if len(branches)!=draft["declared_branch_count"]:
                     st.warning("عدد الفروع المختارة لا يطابق العدد المعلن")
                 restored=lab.reopen().read_profile(lab.token(OWNER),TENANT)
