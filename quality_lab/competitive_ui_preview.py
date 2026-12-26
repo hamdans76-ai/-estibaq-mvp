@@ -84,6 +84,9 @@ def render():
                            "إنذارات خاطئة":v["false_event_alerts"],"متأخر أو خارج النافذة":v["late_or_outside"]}
                           for k,v in failure_cases().items()], hide_index=True)
             st.caption("حسابات المحرك المختبري على بيانات اصطناعية، لا نتائج عملاء أو إثبات تفوق.")
+    elif section=="التحقق والجودة":
+        from quality_lab.connect_impact_preview import render_impact
+        render_impact()
     elif section=="إدارة المنشأة":
         from datetime import datetime, timezone, timedelta
         from quality_lab.connect_coverage import summarize
