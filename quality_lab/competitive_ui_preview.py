@@ -1,6 +1,6 @@
 """Isolated visual showcase. Synthetic examples only; no production access."""
 import streamlit as st
-from quality_lab.competitive_lead_time import replay_snapshots, compare
+from quality_lab.competitive_lead_time import replay_snapshots, compare, replay_cases
 
 SECTIONS = ("نظرة عامة","مركز الإنذار","التحليل والأثر","المعالجة","التحقق والجودة","التقارير","إدارة المنشأة","الاشتراكات")
 COPY = {
@@ -49,6 +49,9 @@ def render():
             col.write(f'إنذارات خاطئة: {m["false_event_alerts"]}')
         st.info(f'لقطات امتناع لقلة المعاملات: {replay["abstentions"]}')
         st.table([{"الحالة":k,"وقت الرصد":o,"وقت توفر البيانات":a,"المعاملات":n,"الشكاوى":c} for k,o,a,n,c in rows])
+        st.markdown("#### مصفوفة السيناريوهات")
+        labels={"gradual":"تصاعد تدريجي","sudden":"تصاعد مفاجئ","volume_growth":"زيادة المعاملات","sparse":"قلة البيانات","false_rate_signal":"إشارة معدل خاطئة","late_availability":"تأخر البيانات","seasonal_proxy":"زيادة حجم دورية افتراضية"}
+        st.table([{"السيناريو":labels[name],"استباق: اكتشاف مبكر":v["metrics"]["candidate"]["early_detected"],"خط الأساس: اكتشاف مبكر":v["metrics"]["baseline"]["early_detected"],"استباق: إنذارات خاطئة":v["metrics"]["candidate"]["false_event_alerts"],"خط الأساس: إنذارات خاطئة":v["metrics"]["baseline"]["false_event_alerts"],"امتناع":v["abstentions"]} for name,v in replay_cases().items()])
         st.warning("حدود تجريبية غير معايرة. لا إثبات تفوق أو اعتماد نشر.")
     else:
         title,subtitle,detail=COPY[section]
