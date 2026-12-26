@@ -118,6 +118,23 @@ class OnboardingTests(unittest.TestCase):
         self.assertEqual(self.a.report(self.t(owner2),second,SERVICE)["runs"],[])
         with self.assertRaises(PermissionError):self.a.add_branch(self.t(OWNER),second,"x","x")
 
+    def test_csv_import_atomic_and_authorized(self):
+        self.lab.start()
+        def upload(body):
+            return self.a.ingest_csv(self.t(ANALYST),TENANT,SERVICE,PILOT,SOURCE,body.encode("utf-8"))
+        header="id,author,text,synthetic\n"
+        row="csv-1,synthetic-author-1,طلبي ما وصل,true\n"
+        self.assertEqual(upload(header+row),1)
+        self.assertEqual(upload(header+row),0)
+        for bad in ("wrong\n",header+row.replace("true","false"),header):
+            with self.assertRaises(ValueError):upload(bad)
+        new="csv-2,synthetic-author-2,تأخر الطلب,true\n"
+        with self.assertRaises(ValueError):
+            upload(header+new+row.replace("طلبي ما وصل","نص مختلف"))
+        self.assertEqual(upload(header+new),1)
+        self.a.revoke_source(self.t(APPROVER),TENANT,SERVICE,SOURCE)
+        with self.assertRaises(PermissionError):upload(header+row)
+
     def test_idempotence_and_atomic_conflict(self):
         self.active()
         self.assertEqual(self.ingest(),0)
