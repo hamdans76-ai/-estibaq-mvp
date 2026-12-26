@@ -16,3 +16,13 @@ class SharedNavigationTests(unittest.TestCase):
         app.radio[0].set_value("التحقق والجودة").run()
         self.assertFalse(app.exception)
         self.assertEqual(app.metric[0].value,"مفتوح")
+
+    def test_header_reset(self):
+        app=AppTest.from_file("quality_lab/competitive_ui_preview.py",default_timeout=30).run()
+        app.radio[0].set_value("الرصد الجغرافي").run()
+        app.selectbox(key="geo_city").set_value("j").run()
+        app.radio[0].set_value("التحقق والجودة").run()
+        self.assertTrue(any("لا حادث مطابق" in x.value for x in app.info))
+        app.button(key="clear_shared_scope").click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.metric[0].value,"مفتوح")
