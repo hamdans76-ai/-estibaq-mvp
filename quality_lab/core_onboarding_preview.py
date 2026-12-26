@@ -41,10 +41,20 @@ def render():
         return
     if role==OWNER:
         st.subheader("الهيكل التنظيمي")
+        with st.form("profile"):
+            orgname=st.text_input("اسم ملف المنشأة","منشأة افتراضية")
+            count=st.number_input("عدد الفروع المعلن",1,100000,1)
+            if st.form_submit_button("حفظ ملف المنشأة"):
+                action(a.save_profile,tenant,orgname,"SA","food",int(count))
         with st.form("branch"):
             branch=st.text_input("معرّف الفرع","branch-1")
             name=st.text_input("اسم الفرع","فرع تجريبي")
             if st.form_submit_button("إضافة فرع"):action(a.add_branch,tenant,branch,name)
+        with st.form("city"):
+            citybranch=st.text_input("معرّف فرع المدينة","branch-1")
+            city=st.text_input("مدينة الفرع","الرياض")
+            if st.form_submit_button("حفظ مدينة الفرع"):
+                action(a.set_branch_city,tenant,citybranch,city)
         with st.form("department"):
             parent=st.text_input("الفرع التابع له","branch-1")
             department=st.text_input("معرّف القسم","dept-1")
