@@ -2,7 +2,7 @@
 import streamlit as st
 from quality_lab.competitive_lead_time import replay_snapshots, compare, replay_cases
 
-SECTIONS = ("نظرة عامة","مركز الإنذار","التحليل والأثر","المعالجة","التحقق والجودة","التقارير","إدارة المنشأة","الاشتراكات")
+SECTIONS = ("نظرة عامة","الرصد الجغرافي","مركز الإنذار","التحليل والأثر","المعالجة","التحقق والجودة","التقارير","إدارة المنشأة","الاشتراكات")
 COPY = {
 "مركز الإنذار": ("تزايد شكاوى التأخير","مراجعة الأدلة قبل اعتماد الإنذار","المعدل الافتراضي: 18 لكل ألف مقابل 7"),
 "التحليل والأثر": ("تحليل الأسباب","ضغط الذروة فرضية تحتاج تحققاً","التكلفة تقديرية وليست خسارة مثبتة"),
@@ -47,9 +47,9 @@ def render():
         st.write(f"السبب المحتمل: {reason}")
         st.write(f"الإجراء: {action}")
         st.caption(f"حجم المعاملات: {n} | لقطة اصطناعية واحدة")
-        with st.expander("الرصد الجغرافي والحسابات"):
-            from quality_lab.connect_location_preview import render_locations
-            render_locations()
+    elif section=="الرصد الجغرافي":
+        from quality_lab.connect_location_preview import render_locations
+        render_locations()
     elif section=="مركز الإنذار":
         st.subheader("مختبر السبق الزمني")
         st.caption("سيناريو اصطناعي ثابت، ليس أداء العملاء أو المحرك المنشور")
