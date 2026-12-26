@@ -4,7 +4,7 @@ import streamlit as st
 from quality_lab.connect_locations import build_registry
 from quality_lab.connect_location_snapshot import snapshot
 
-def render_locations():
+def render_locations(*, controls_only=False):
     def row(**kw):
         return dict(tenant="demo",synthetic=True,**kw)
     roles={"analyst"}
@@ -20,17 +20,19 @@ def render_locations():
     connections=[row(account_id=k,state="connected",last_sync=now-timedelta(hours=h)) for k,h in [("g1",2),("g2",3),("ig",1),("wa",30)]]
     signals=[row(account_id="g1",source_id="s1",verified_branch_id="r1",severity="critical",available_at=now),
              row(account_id="ig",source_id="s2",severity="critical",available_at=now)]
-    st.subheader("Pulse | الرصد الجغرافي المتزامن")
+    if not controls_only:
+        st.subheader("Pulse | الرصد الجغرافي المتزامن")
     applied=st.session_state.get("connect_lab_scope")
     if applied is not None:
         registry=applied["registry"]
         cities=list(registry["cities"].values())
         branches=list(registry["branches"].values())
         connections=applied["connections"]
-        st.info("نطاق التهيئة التجريبي — لا يمثل سجل المخاطر التاريخي")
-        st.warning("الأدلة السابقة في السيناريو الأصلي: "+str(len(signals))+" — محفوظة للعرض المستقل أدناه")
-        with st.expander("الأدلة السابقة خارج نطاق التهيئة"):
-            st.table(signals)
+        if not controls_only:
+            st.info("نطاق التهيئة التجريبي — لا يمثل سجل المخاطر التاريخي")
+            st.warning("الأدلة السابقة في السيناريو الأصلي: "+str(len(signals))+" — محفوظة للعرض المستقل أدناه")
+            with st.expander("الأدلة السابقة خارج نطاق التهيئة"):
+                st.table(signals)
         signals=[]
     city=st.selectbox("المدينة",[None]+[c["id"] for c in cities],format_func=lambda k:registry["cities"][k]["name"] if k else "جميع المدن",key="geo_city")
     branch=st.selectbox("الفرع",[None]+[b["id"] for b in branches if city is None or b["city_id"]==city],format_func=lambda k:registry["branches"][k]["name"] if k else "جميع الفروع",key="geo_branch_"+str(city))
@@ -42,6 +44,8 @@ def render_locations():
     from quality_lab.connect_shared_selection import selection
     st.session_state["connect_shared_selection"]=selection(registry,tenant="demo",roles=roles,city=city,branch=branch,account=account)
     st.session_state["connect_scope_labels"]={k:registry[group][v]["name"] if v is not None else "الكل" for k,group,v in (("city","cities",city),("branch","branches",branch),("account","accounts",account))}
+    if controls_only:
+        return result
     cov=result["coverage"]
     from quality_lab.connect_visual import ring
     for col,label,key in zip(st.columns(2),("اتصال الحسابات","حداثة المزامنة"),("connected","fresh")):
