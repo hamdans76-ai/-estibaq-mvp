@@ -21,3 +21,14 @@ class CompetitiveShowcaseTests(unittest.TestCase):
         self.assertTrue(any("غير معين" in m.value for m in app.markdown))
         self.assertTrue(any("المالية" in m.value for m in app.markdown))
         self.assertFalse(any("مدير العمليات" in m.value for m in app.markdown))
+
+
+    def test_adaptive_tables(self):
+        app = AppTest.from_file("quality_lab/competitive_ui_preview.py", default_timeout=30).run()
+        app.radio[0].set_value("مركز الإنذار").run()
+        self.assertFalse(app.exception)
+        self.assertEqual(len(app.dataframe),2)
+        metrics=app.dataframe[0].value
+        self.assertEqual(list(metrics["إنذارات خاطئة"]),[2,2,0])
+        failures=app.dataframe[1].value
+        self.assertEqual(sum(failures["حالات فائتة"]),3)
