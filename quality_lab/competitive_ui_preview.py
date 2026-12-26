@@ -65,6 +65,19 @@ def render():
         labels={"gradual":"تصاعد تدريجي","sudden":"تصاعد مفاجئ","volume_growth":"زيادة المعاملات","sparse":"قلة البيانات","false_rate_signal":"إشارة معدل خاطئة","late_availability":"تأخر البيانات","seasonal_proxy":"زيادة حجم دورية افتراضية"}
         st.table([{"السيناريو":labels[name],"استباق: اكتشاف مبكر":v["metrics"]["candidate"]["early_detected"],"خط الأساس: اكتشاف مبكر":v["metrics"]["baseline"]["early_detected"],"استباق: إنذارات خاطئة":v["metrics"]["candidate"]["false_event_alerts"],"خط الأساس: إنذارات خاطئة":v["metrics"]["baseline"]["false_event_alerts"],"امتناع":v["abstentions"]} for name,v in replay_cases().items()])
         st.warning("حدود تجريبية غير معايرة. لا إثبات تفوق أو اعتماد نشر.")
+        with st.expander("Adaptive | مقارنة السياسات وحالات الفشل"):
+            from quality_lab.adaptive_policy_benchmark import benchmark, failure_cases
+            labels = {"count":"العدد الثابت","rate":"المعدل","adaptive":"التكيف والتأكيد"}
+            metrics = benchmark()["metrics"]
+            st.dataframe([{"السياسة":labels[k],"اكتشاف مبكر":v["early_detected"],
+                           "إنذارات خاطئة":v["false_event_alerts"],"وسيط السبق":v["median_lead_seconds"]}
+                          for k,v in metrics.items()], hide_index=True)
+            names = {"sudden_noncritical":"أزمة مفاجئة","sparse_real_crisis":"أزمة قليلة البيانات",
+                     "seasonal_reference_mismatch":"مرجع موسمي غير ملائم","late_data":"بيانات متأخرة"}
+            st.dataframe([{"الحالة":names[k],"حالات فائتة":v["missed"],
+                           "إنذارات خاطئة":v["false_event_alerts"],"متأخر أو خارج النافذة":v["late_or_outside"]}
+                          for k,v in failure_cases().items()], hide_index=True)
+            st.caption("حسابات المحرك المختبري على بيانات اصطناعية، لا نتائج عملاء أو إثبات تفوق.")
     else:
         title,subtitle,detail=COPY[section]
         st.subheader(title)
