@@ -327,6 +327,28 @@ class Onboarding:
                 raise ValueError("source unavailable")
             self._event(db,a,n,tenant,service,"source_revoked",id)
 
+    def intake_readiness(self,token,tenant,service):
+        with self._tx(token) as (db,a,n):
+            self._owner(db,a,tenant)
+            self._service(db,tenant,service)
+            return self._intake_readiness(db,tenant,service)
+
+    @staticmethod
+    def _intake_readiness(db,tenant,service):
+        issues=[]
+        row=db.execute("SELECT payload FROM org_profile WHERE tenant=?",(tenant,)).fetchone()
+        count=db.execute("SELECT count(*) FROM branch WHERE tenant=?",(tenant,)).fetchone()[0]
+        cities=db.execute("SELECT count(*) FROM branch_city WHERE tenant=?",(tenant,)).fetchone()[0]
+        if row is None:
+            issues.append("missing_profile")
+        elif json.loads(row[0])["declared_branch_count"]!=count:
+            issues.append("branch_count_mismatch")
+        if not count or cities!=count:
+            issues.append("missing_branch_city")
+        if not db.execute("SELECT 1 FROM source WHERE tenant=? AND service=? AND status='approved'",(tenant,service)).fetchone():
+            issues.append("missing_approved_source")
+        return dict(issues=issues,lab_ready=not issues,release_authorized=False)
+
     def start_pilot(self,token,tenant,service,id,days):
         _slug(id)
         if type(days) is not int or not 7<=days<=90:
