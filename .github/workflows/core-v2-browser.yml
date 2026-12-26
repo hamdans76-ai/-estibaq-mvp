@@ -185,8 +185,10 @@ jobs:
                   expect(page.get_by_role("heading",name="استباق | انضمام منشأة")).to_be_visible(timeout=30000)
                   click(page,"فتح حساب تجريبي")
                   select(page,"هوية المختبر","مسؤول المنشأة")
+                  click(page,"حفظ ملف المنشأة")
                   for label,verification in [("إضافة فرع","الفروع: فرع تجريبي"),("إضافة قسم","الأقسام: العمليات"),("إضافة خدمة","الخدمات: التوصيل")]:
                       click(page,label,verification)
+                  click(page,"حفظ مدينة الفرع")
                   for principal,grant in [("محلل الشكاوى","analyst"),("معتمد المصدر","source_approver"),("مراجع المعالجة","reviewer"),("قارئ التقارير","viewer")]:
                       select(page,"المسؤول",principal)
                       select(page,"الصلاحية",grant)
