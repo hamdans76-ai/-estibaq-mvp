@@ -30,3 +30,16 @@ class PermissionTests(unittest.TestCase):
         self.grant["tenant"]="other"
         with self.assertRaises(PermissionError):
             self.check()
+
+    def test_permission_coverage(self):
+        from quality_lab.connect_permission_coverage import evaluate
+        connection=dict(tenant="demo",synthetic=True,account_id="a",state="connected",last_sync=self.now)
+        def run(grants):
+            return evaluate([self.target],[self.provider],grants,[connection],tenant="demo",roles={"analyst"},as_of=self.now)
+        self.assertEqual(run([self.grant])["coverage"]["fresh"],1)
+        self.assertEqual(run([])["coverage"]["fresh"],0)
+        self.grant["revoked"]=True
+        result=run([self.grant])
+        self.assertEqual(result["coverage"]["connected"],0)
+        self.assertEqual(result["coverage"]["details"][0]["state"],"revoked")
+        self.assertEqual(result["coverage"]["total"],1)
