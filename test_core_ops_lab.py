@@ -27,13 +27,13 @@ class OperationsLabTests(unittest.TestCase):
         self.processes={}
         self.addCleanup(self.stop_all)
 
-    def start(self,role,limit=20):
+    def start(self,role,limit=20,window=1.):
         ready=self.root/({"directory":"auth-rpc/service.sock","feed":"feed-rpc/service.sock",
                           "gateway":"run/ready.json"}[role])
         if ready.exists():
             raise ValueError("stale lab readiness")
         process=subprocess.Popen([sys.executable,"-m","quality_lab.core_ops_lab",role,
-                                  "--root",str(self.root),"--limit",str(limit),"--transport",TRANSPORT],
+                                  "--root",str(self.root),"--limit",str(limit),"--window",str(window),"--transport",TRANSPORT],
                                  stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
         self.processes[role]=(process,ready)
         deadline=time.monotonic()+6
@@ -67,8 +67,8 @@ class OperationsLabTests(unittest.TestCase):
         for role in tuple(self.processes):
             self.stop(role)
 
-    def start_all(self,limit=20):
-        return [self.start("directory"),self.start("feed"),self.start("gateway",limit)]
+    def start_all(self,limit=20,window=1.):
+        return [self.start("directory"),self.start("feed"),self.start("gateway",limit,window)]
 
     def read_metrics(self,count):
         path=self.root/"gateway"/"metrics.json"
@@ -145,12 +145,12 @@ class OperationsLabTests(unittest.TestCase):
         self.assertEqual(request(self.root,"b",issue(self.root,SUBJECTS[1]))[0],200)
 
     def test_rate_limit_and_recovery_after_window(self):
-        self.start_all(limit=3)
+        self.start_all(limit=3,window=10.)
         token=issue(self.root)
         statuses=[request(self.root,token=token)[0] for _ in range(4)]
         self.assertEqual(statuses,[200,200,200,429])
         self.assertEqual(self.read_metrics(4)["rate_limited"],1)
-        time.sleep(1.05)
+        time.sleep(10.05)
         self.assertEqual(request(self.root,token=token)[0],200)
         metrics=self.read_metrics(5)
         self.assertEqual(metrics["requests"],5)
