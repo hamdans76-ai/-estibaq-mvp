@@ -228,7 +228,7 @@ def build_gateway(root,transport="unix"):
              audit_key=(root/"gateway"/"audit.key").read_bytes())
 
 
-def gateway(root,limit=20,transport="unix"):
+def gateway(root,limit=20,transport="unix",window=1.):
     root=Path(root)
     if json.loads(_read_regular(root/"run"/"provisioned.json",1024))!={"synthetic":True,"deployment":DEPLOYMENT}:
         raise ValueError("invalid isolated lab provisioning marker")
@@ -236,7 +236,7 @@ def gateway(root,limit=20,transport="unix"):
     with institutional_tls_server(g,certificate=root/"gateway"/"tls.pem",
             private_key=root/"gateway"/"tls.key",client_ca=root/"gateway"/"ca.pem") as server:
         server.RequestHandlerClass=OpsHandler
-        server.metrics=Metrics(limit=limit)
+        server.metrics=Metrics(limit=limit,window=window)
         server.metrics_path=root/"gateway"/"metrics.json"
         server.metrics_write_failed=False
         _new(root/"run"/"ready.json",_canonical({"port":server.server_port,"synthetic":True}))
@@ -369,6 +369,7 @@ def main():
     p.add_argument("command",choices=("provision","directory","feed","gateway","smoke","health","backup","restore"))
     p.add_argument("--root",required=True)
     p.add_argument("--limit",type=int,default=20)
+    p.add_argument("--window",type=float,default=1.)
     p.add_argument("--transport",choices=("unix","tcp-test"),default="unix")
     p.add_argument("--generation",type=int)
     p.add_argument("--pin")
@@ -380,7 +381,7 @@ def main():
             raise SystemExit(0)
         signal.signal(signal.SIGTERM,terminate)
         if args.command=="gateway":
-            gateway(args.root,args.limit,args.transport)
+            gateway(args.root,args.limit,args.transport,args.window)
         else:
             sidecar(args.root,args.command,args.transport)
     elif args.command=="smoke":
