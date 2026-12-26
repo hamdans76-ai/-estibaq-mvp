@@ -29,3 +29,21 @@ class LocationTests(unittest.TestCase):
         s=self.row(account_id="central",source_id="1")
         with self.assertRaises(ValueError):
             self.attr([s,s])
+
+    def test_snapshot(self):
+        from datetime import datetime, timezone
+        from quality_lab.connect_location_snapshot import snapshot
+        now=datetime(2026,12,26,tzinfo=timezone.utc)
+        connections=[self.row(account_id="shared",state="connected",last_sync=now)]
+        signals=[self.row(account_id="shared",source_id="1",severity="critical",available_at=now)]
+        def snap(**kw):
+            return snapshot(self.registry(),connections,signals,tenant="demo",roles={"analyst"},as_of=now,**kw)
+        self.assertEqual(snap()["coverage"]["total"],3)
+        self.assertEqual(len(snap()["evidence"]),1)
+        self.assertEqual(snap()["risk"],"urgent_review")
+        r=snap(branch="r1")
+        self.assertEqual(r["coverage"]["fresh"],1)
+        self.assertEqual(r["evidence"],[])
+        self.assertEqual(len(r["unassigned_context"]),1)
+        self.assertFalse(r["safety_established"])
+        self.assertEqual(snap(city="j")["coverage"]["total"],1)
