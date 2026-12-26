@@ -32,3 +32,12 @@ class CompetitiveShowcaseTests(unittest.TestCase):
         self.assertEqual(list(metrics["إنذارات خاطئة"]),[2,2,0])
         failures=app.dataframe[1].value
         self.assertEqual(sum(failures["حالات فائتة"]),3)
+
+    def test_connect_coverage(self):
+        app = AppTest.from_file("quality_lab/competitive_ui_preview.py", default_timeout=30).run()
+        app.radio[0].set_value("إدارة المنشأة").run()
+        self.assertFalse(app.exception)
+        self.assertEqual([m.value for m in app.metric], ["3 / 5","2 / 5"])
+        self.assertTrue(any("60%" in m.value for m in app.markdown))
+        self.assertTrue(any("40%" in m.value for m in app.markdown))
+        self.assertTrue(any("لا تقيس" in w.value for w in app.warning))
