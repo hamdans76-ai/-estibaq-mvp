@@ -1,5 +1,6 @@
 """Isolated visual showcase. Synthetic examples only; no production access."""
 import streamlit as st
+from quality_lab.competitive_lead_time import replay_snapshots, compare
 
 SECTIONS = ("نظرة عامة","مركز الإنذار","التحليل والأثر","المعالجة","التحقق والجودة","التقارير","إدارة المنشأة","الاشتراكات")
 COPY = {
@@ -34,6 +35,21 @@ def render():
         st.markdown("#### اتجاه الشكاوى — بيانات توضيحية")
         st.line_chart({"المعدل الافتراضي":[7,8,7,10,13,16,18],"خط الأساس":[7]*7})
         st.warning("مؤشر تصاعد افتراضي: تأخر الخدمة. يحتاج إلى مراجعة بشرية.")
+    elif section=="مركز الإنذار":
+        st.subheader("مختبر السبق الزمني")
+        st.caption("سيناريو اصطناعي ثابت، ليس أداء العملاء أو المحرك المنشور")
+        rows=[("a",30,35,150,4),("a",40,45,200,10),
+              ("b",45,50,150,4),("x",20,20,2000,10),("sparse",25,25,10,3)]
+        replay=replay_snapshots(rows,start=0,end=100)
+        result=compare([("a",50),("b",65)],replay["candidate"],replay["baseline"],0,100,20)
+        for col,key,label in zip(st.columns(2),("candidate","baseline"),("سياسة المعدل التجريبية","خط الأساس العددي")):
+            m=result[key]
+            col.metric(label, f'{m["early_detected"]} / {m["eligible_events"]}')
+            col.write(f'وسيط السبق: {m["median_lead_seconds"]} ثانية')
+            col.write(f'إنذارات خاطئة: {m["false_event_alerts"]}')
+        st.info(f'لقطات امتناع لقلة المعاملات: {replay["abstentions"]}')
+        st.table([{"الحالة":k,"وقت الرصد":o,"وقت توفر البيانات":a,"المعاملات":n,"الشكاوى":c} for k,o,a,n,c in rows])
+        st.warning("حدود تجريبية غير معايرة. لا إثبات تفوق أو اعتماد نشر.")
     else:
         title,subtitle,detail=COPY[section]
         st.subheader(title)
