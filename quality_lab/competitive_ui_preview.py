@@ -28,13 +28,25 @@ def render():
     section=st.radio("أقسام العرض",SECTIONS,horizontal=True)
     st.divider()
     if section=="نظرة عامة":
-        st.subheader("مركز ذكاء جودة الخدمة")
-        cols=st.columns(3)
-        for col,(label,value) in zip(cols,(("معدل الشكاوى الافتراضي","18 / 1000"),("إنذارات للمراجعة","3"),("إجراءات افتراضية","2"))):
+        st.subheader("استباق Pulse | القرار أولا")
+        st.caption("بيانات ومسؤوليات افتراضية، لا اتصال بمنشأة حقيقية")
+        cases = {
+            "التوصيل": ("الرياض","العمليات","مدير العمليات",2000,54,8,[8,9,11,14,20,24,27],"تراكم الطلبات فرضية تحتاج تحققاً","مراجعة الطاقة التشغيلية"),
+            "خدمة العملاء": ("جدة","مركز الاتصال","مدير خدمة العملاء",1500,24,10,[10,9,11,12,14,15,16],"ارتفاع الانتظار فرضية تحتاج تحققاً","مراجعة توزيع الموظفين"),
+            "الفوترة": ("الدمام","المالية",None,1000,7,6,[6,7,5,6,7,6,7],"أدلة غير كافية لتحديد السبب","جمع أدلة وتعيين مسؤول"),
+        }
+        selected = st.selectbox("اختر الإشارة", tuple(cases), key="pulse_selection")
+        branch, unit, owner, n, count, baseline, trend, reason, action = cases[selected]
+        rate = 1000 * count / n
+        st.subheader(f"{selected} | {branch}")
+        for col,label,value in zip(st.columns(3),("المعدل لكل ألف","المعدل المرجعي","الشكاوى"),(f"{rate:g}",str(baseline),str(count))):
             col.metric(label,value)
-        st.markdown("#### اتجاه الشكاوى — بيانات توضيحية")
-        st.line_chart({"المعدل الافتراضي":[7,8,7,10,13,16,18],"خط الأساس":[7]*7})
-        st.warning("مؤشر تصاعد افتراضي: تأخر الخدمة. يحتاج إلى مراجعة بشرية.")
+        st.line_chart({"المعدل":trend,"المرجع":[baseline]*len(trend)})
+        st.write(f"الفرع: {branch} | القسم: {unit}")
+        st.write(f"المسؤول: {owner or 'غير معين'}")
+        st.write(f"السبب المحتمل: {reason}")
+        st.write(f"الإجراء: {action}")
+        st.caption(f"حجم المعاملات: {n} | لقطة اصطناعية واحدة")
     elif section=="مركز الإنذار":
         st.subheader("مختبر السبق الزمني")
         st.caption("سيناريو اصطناعي ثابت، ليس أداء العملاء أو المحرك المنشور")
