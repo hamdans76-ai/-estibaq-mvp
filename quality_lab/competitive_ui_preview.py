@@ -47,6 +47,9 @@ def render():
         st.write(f"السبب المحتمل: {reason}")
         st.write(f"الإجراء: {action}")
         st.caption(f"حجم المعاملات: {n} | لقطة اصطناعية واحدة")
+        with st.expander("الرصد الجغرافي والحسابات"):
+            from quality_lab.connect_location_preview import render_locations
+            render_locations()
     elif section=="مركز الإنذار":
         st.subheader("مختبر السبق الزمني")
         st.caption("سيناريو اصطناعي ثابت، ليس أداء العملاء أو المحرك المنشور")
