@@ -69,3 +69,16 @@ class CompetitiveShowcaseTests(unittest.TestCase):
         app.checkbox[5].check().run()
         self.assertFalse(app.exception)
         self.assertEqual([m.value for m in app.metric],["2 / 3","2 / 3"])
+
+    def test_onboarding_handoff(self):
+        app=AppTest.from_file("quality_lab/competitive_ui_preview.py",default_timeout=30).run()
+        app.radio[0].set_value("تهيئة المنشأة").run()
+        app.checkbox[1].uncheck().run()
+        app.checkbox[4].check().run()
+        next(b for b in app.button if b.label=="تطبيق نطاق الرصد التجريبي").click().run()
+        self.assertFalse(app.exception)
+        app.radio[0].set_value("الرصد الجغرافي").run()
+        self.assertFalse(app.exception)
+        self.assertEqual([m.value for m in app.metric],["2 / 3","2 / 3"])
+        self.assertNotIn("النرجس",app.selectbox[1].options)
+        self.assertTrue(any("الأدلة السابقة" in w.value for w in app.warning))
