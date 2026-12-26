@@ -28,6 +28,14 @@ class OnboardingTests(unittest.TestCase):
         self.lab.start()
         self.ingest()
 
+    def test_branch_city_persistence(self):
+        self.a.set_branch_city(self.t(OWNER),TENANT,"branch-1","الرياض")
+        self.assertEqual(self.lab.reopen().branch_cities(self.t(OWNER),TENANT),[("branch-1","الرياض")])
+        with self.assertRaises(PermissionError):
+            self.a.set_branch_city(self.t(ANALYST),TENANT,"branch-1","جدة")
+        with self.assertRaises(PermissionError):
+            self.a.set_branch_city(self.t(OWNER),TENANT,"missing","جدة")
+
     def test_atomic_branch_import(self):
         token=self.t(OWNER)
         rows=(("b2","العليا"),("b3","النرجس"))
