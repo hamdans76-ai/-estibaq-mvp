@@ -99,3 +99,22 @@ def replay_snapshots(rows, *, start, end, min_transactions=100,
             candidate.append((key, available))
     return dict(candidate=candidate, baseline=baseline, abstentions=abstentions,
                 synthetic=True, release_authorized=False)
+
+
+def replay_cases():
+    """Fixed illustrative cases, not a representative or held-out benchmark."""
+    cases = (
+        ("gradual", [("a",20,20,200,2),("a",30,35,150,4),("a",40,45,200,10)], [("a",50)]),
+        ("sudden", [("a",30,30,200,12)], [("a",40)]),
+        ("volume_growth", [("x",20,20,2000,10)], []),
+        ("sparse", [("x",20,20,10,3)], []),
+        ("false_rate_signal", [("x",20,20,100,4)], []),
+        ("late_availability", [("a",30,55,150,4)], [("a",50)]),
+        ("seasonal_proxy", [("x",20,20,1000,10),("x",40,40,2000,20)], []),
+    )
+    out = {}
+    for name, rows, events in cases:
+        r = replay_snapshots(rows,start=0,end=100)
+        out[name] = dict(metrics=compare(events,r["candidate"],r["baseline"],0,100,20),
+                         abstentions=r["abstentions"],synthetic=True)
+    return out
