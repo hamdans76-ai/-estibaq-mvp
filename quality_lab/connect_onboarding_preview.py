@@ -99,13 +99,34 @@ def render_onboarding():
             finally:
                 lab.close()
     with st.expander("اختبار استيراد الشكاوى"):
-        st.caption("بيانات اصطناعية ثابتة فقط، قاعدة مؤقتة مستقلة عن ملف المنشأة")
-        if st.button("اختبار الاستيراد والتحليل",key="signed_csv_test"):
-            from quality_lab.core_onboarding_demo import DemoLab,ANALYST,VIEWER,REVIEWER,TENANT,SERVICE,SOURCE,PILOT
+        st.caption("بيانات شكاوى اصطناعية فقط، تستخدم ملف المنشأة والفروع المختارة في قاعدة مؤقتة")
+        candidates=reviewed["candidates"]
+        branch_ids=[v["id"] for v in candidates]
+        selected_branch=st.selectbox("فرع اختبار الشكاوى",branch_ids,format_func=lambda k:next(v["name"] for v in candidates if v["id"]==k),key="csv_branch") if branch_ids else None
+        ready=draft is not None and bool(branch_ids) and len(branch_ids)==draft["declared_branch_count"]
+        if not ready:
+            st.warning("طابق عدد الفروع المختارة مع الملف قبل اختبار الشكاوى")
+        if st.button("اختبار الاستيراد والتحليل",key="signed_csv_test",disabled=not ready):
+            from quality_lab.core_onboarding_demo import DemoLab,ANALYST,VIEWER,REVIEWER,OWNER,APPROVER,TENANT,SERVICE,SOURCE,PILOT
             lab=DemoLab()
             try:
-                lab.provision()
+                from quality_lab.core_onboarding import OPERATOR
+                a=lab.api;t=lab.token
+                a.create_org(t(OPERATOR),TENANT,draft["name"],OWNER)
+                a.save_profile(t(OWNER),TENANT,draft["name"],draft["country"],draft["sector"],draft["declared_branch_count"])
+                a.import_branches(t(OWNER),TENANT,tuple((v["id"],v["name"]) for v in candidates))
+                for v in candidates:
+                    a.set_branch_city(t(OWNER),TENANT,v["id"],{"r":"الرياض","j":"جدة"}[v["city_id"]])
+                a.add_department(t(OWNER),TENANT,selected_branch,"dept-1","قسم العمليات")
+                a.add_service(t(OWNER),TENANT,"dept-1",SERVICE,"التوصيل التجريبي")
+                for principal,role in ((ANALYST,"analyst"),(APPROVER,"source_approver"),(REVIEWER,"reviewer"),(VIEWER,"viewer")):
+                    a.assign(t(OWNER),TENANT,SERVICE,principal,role)
+                a.register_source(t(OWNER),TENANT,SERVICE,SOURCE,"support","الدعم التجريبي","synthetic-consent-1")
                 lab.start()
+                scope=lab.reopen().source_scope(t(VIEWER),TENANT,SERVICE)
+                if len(scope)!=1 or scope[0]["branch"]!=selected_branch:
+                    raise RuntimeError("source branch mismatch")
+                st.caption("فرع الشكاوى المختار: "+next(v["name"] for v in candidates if v["id"]==selected_branch))
                 payload=("id,author,text,synthetic\n"+"".join(
                     f"csv-{i},synthetic-author-{i},طلبي ما وصل,true\n" for i in range(5))).encode("utf-8")
                 accepted=lab.api.ingest_csv(lab.token(ANALYST),TENANT,SERVICE,PILOT,SOURCE,payload)
