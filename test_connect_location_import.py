@@ -20,3 +20,12 @@ class ImportTests(unittest.TestCase):
     def test_foreign(self):
         with self.assertRaises(PermissionError):
             stage([dict(self.row,tenant="other")],tenant="demo",roles={"analyst"})
+
+    def test_reconcile(self):
+        from quality_lab.connect_location_import import reconcile
+        existing=[dict(tenant="demo",synthetic=True,id="r1",source_key=self.key)]
+        result=reconcile(self.staged,existing,tenant="demo",roles={"owner"})
+        self.assertEqual([x["state"] for x in result["matches"]],["existing_review","new_review"])
+        self.assertFalse(result["registry_written"])
+        with self.assertRaises(ValueError):
+            reconcile(self.staged,existing+[dict(existing[0],id="r2")],tenant="demo",roles={"owner"})
