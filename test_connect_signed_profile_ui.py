@@ -22,3 +22,6 @@ class SignedProfileUITests(unittest.TestCase):
         self.assertEqual(metrics["الشكاوى المقبولة"],"5")
         self.assertEqual(metrics["الشكاوى المكررة المستبعدة"],"5")
         self.assertGreaterEqual(int(metrics["مرشحات الإنذار للمراجعة"]),1)
+
+        self.assertEqual(metrics["الإنذارات التي تمت مراجعتها"],"1")
+        self.assertTrue(any("ليست قياس أثر فعلي" in x.value for x in app.caption))
