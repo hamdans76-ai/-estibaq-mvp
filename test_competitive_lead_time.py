@@ -50,3 +50,18 @@ class ReplaySnapshotTests(unittest.TestCase):
     def test_duplicate_snapshot(self):
         with self.assertRaises(ValueError):
             replay_snapshots([("a",20,20,100,3),("a",20,21,100,3)],start=0,end=100)
+
+
+from quality_lab.competitive_lead_time import replay_cases
+
+class ReplayCasesTests(unittest.TestCase):
+    def test_positive_and_negative_cases(self):
+        r=replay_cases()
+        self.assertEqual(len(r),7)
+        self.assertEqual(r["gradual"]["metrics"]["median_lead_delta_seconds"],10)
+        self.assertEqual(r["sudden"]["metrics"]["median_lead_delta_seconds"],0)
+        self.assertEqual(r["volume_growth"]["metrics"]["candidate"]["false_event_alerts"],0)
+        self.assertEqual(r["sparse"]["abstentions"],1)
+        self.assertEqual(r["false_rate_signal"]["metrics"]["candidate"]["false_event_alerts"],1)
+        self.assertEqual(r["late_availability"]["metrics"]["candidate"]["early_detected"],0)
+        self.assertEqual(r["seasonal_proxy"]["metrics"]["baseline"]["false_event_alerts"],1)
