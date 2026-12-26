@@ -50,6 +50,7 @@ def render_onboarding():
                            tenant="demo",roles={"analyst"},as_of=now)
         st.session_state["connect_lab_scope"]=scoped
         st.session_state.pop("connect_shared_selection",None)
+        st.session_state.pop("connect_scope_labels",None)
         for key in list(st.session_state.keys()):
             if key=="geo_city" or key.startswith(("geo_branch_","geo_account_")):
                 del st.session_state[key]
