@@ -10,3 +10,14 @@ class CompetitiveShowcaseTests(unittest.TestCase):
         self.assertEqual([m.value for m in app.metric], ["2 / 2", "1 / 2"])
         self.assertEqual(len(app.table), 2)
         self.assertTrue(any("غير معايرة" in w.value for w in app.warning))
+
+    def test_pulse_selection(self):
+        app = AppTest.from_file("quality_lab/competitive_ui_preview.py", default_timeout=30).run()
+        self.assertFalse(app.exception)
+        self.assertEqual([m.value for m in app.metric], ["27","8","54"])
+        app.selectbox[0].set_value("الفوترة").run()
+        self.assertFalse(app.exception)
+        self.assertEqual([m.value for m in app.metric], ["7","6","7"])
+        self.assertTrue(any("غير معين" in m.value for m in app.markdown))
+        self.assertTrue(any("المالية" in m.value for m in app.markdown))
+        self.assertFalse(any("مدير العمليات" in m.value for m in app.markdown))
