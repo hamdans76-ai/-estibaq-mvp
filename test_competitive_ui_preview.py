@@ -58,3 +58,14 @@ class CompetitiveShowcaseTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertEqual([m.value for m in app.metric],["1 / 1","1 / 1"])
         self.assertFalse(app.warning)
+
+    def test_onboarding_preview(self):
+        app=AppTest.from_file("quality_lab/competitive_ui_preview.py",default_timeout=30).run()
+        app.radio[0].set_value("تهيئة المنشأة").run()
+        self.assertFalse(app.exception)
+        self.assertEqual([m.value for m in app.metric],["1 / 3","1 / 3"])
+        app.checkbox[4].check().run()
+        self.assertEqual([m.value for m in app.metric],["2 / 3","2 / 3"])
+        app.checkbox[5].check().run()
+        self.assertFalse(app.exception)
+        self.assertEqual([m.value for m in app.metric],["2 / 3","2 / 3"])
