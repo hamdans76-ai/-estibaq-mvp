@@ -126,12 +126,24 @@ class OnboardingTests(unittest.TestCase):
         self.assertEqual(self.run_review()["accepted"],5)
         with self.assertRaises(ValueError):self.ingest((dict(records(("x",),8)[0],synthetic=False),))
 
+    def test_continuous_readiness_preserves_history(self):
+        self.active()
+        original=self.run_review()
+        history=self.report()
+        self.a.save_profile(self.t(OWNER),TENANT,"منشأة","SA","food",2)
+        with self.assertRaises(PermissionError):self.ingest()
+        with self.assertRaises(PermissionError):self.run_review()
+        self.assertEqual(self.report(),history)
+        self.a.save_profile(self.t(OWNER),TENANT,"منشأة","SA","food",1)
+        self.assertEqual(self.ingest(),0)
+        self.assertEqual(self.run_review(),original)
+
     def test_revocation_and_expiry(self):
         self.active()
         self.run_review()
         self.a.revoke_source(self.t(APPROVER),TENANT,SERVICE,SOURCE)
         with self.assertRaises(PermissionError):self.ingest()
-        with self.assertRaises(ValueError):self.run_review()
+        with self.assertRaises(PermissionError):self.run_review()
         self.a.assign(self.t(OWNER),TENANT,SERVICE,VIEWER,"viewer",False)
         with self.assertRaises(PermissionError):self.report()
         self.a.revoke_identity(self.t(OPERATOR),ANALYST)
