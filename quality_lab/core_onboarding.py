@@ -389,6 +389,8 @@ class Onboarding:
             raise ValueError("bounded synthetic batch required")
         with self._tx(token) as (db,a,n):
             self._allowed(db,a,tenant,service,{"analyst"});self._active(db,tenant,service,pilot,n)
+            if not self._intake_readiness(db,tenant,service)["lab_ready"]:
+                raise PermissionError("intake readiness required")
             _one(db,"SELECT id FROM source WHERE tenant=? AND service=? AND id=? AND status='approved'",(tenant,service,source))
             inserted=0
             for row in records:
@@ -429,6 +431,8 @@ class Onboarding:
             raise ValueError("invalid channel")
         with self._tx(token) as (db,a,n):
             self._allowed(db,a,tenant,service,{"analyst"});_,until,_=self._active(db,tenant,service,pilot,n)
+            if not self._intake_readiness(db,tenant,service)["lab_ready"]:
+                raise PermissionError("intake readiness required")
             raw=db.execute("""SELECT c.source,c.id,c.author,c.text,c.stamp,c.digest
                 FROM complaint c JOIN source s ON s.tenant=c.tenant AND s.service=c.service AND s.id=c.source
                 WHERE c.tenant=? AND c.service=? AND c.pilot=? AND s.channel=? AND s.status='approved' AND c.stamp>=? AND c.stamp<=?
