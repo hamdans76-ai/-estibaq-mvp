@@ -42,6 +42,23 @@ class DemoLab:
         return Onboarding(self.path,keys=lambda:(VerificationKey("demo",self.key.public_key()),),
                           audit_key=self.audit_key,clock=self.clock,encoder=encoder)
 
+    def restore_snapshot(self):
+        """Synthetic SQLite backup to a separate file; not production disaster recovery."""
+        import sqlite3
+        from contextlib import closing
+        target=self.path.with_name("restored.sqlite")
+        if target.exists():
+            raise ValueError("restore target already exists")
+        target.touch(mode=0o600,exist_ok=False)
+        with closing(sqlite3.connect(self.path)) as source, closing(sqlite3.connect(target)) as dest:
+            source.backup(dest)
+            if dest.execute("PRAGMA integrity_check").fetchall()!=[("ok",)]:
+                raise RuntimeError("snapshot integrity failure")
+            if dest.execute("PRAGMA foreign_key_check").fetchall():
+                raise RuntimeError("snapshot foreign key failure")
+        return Onboarding(target,keys=lambda:(VerificationKey("demo",self.key.public_key()),),
+                          audit_key=self.audit_key,clock=self.clock)
+
     def token(self,principal,*,key=None,offset=0):
         stamp=int(self.clock().timestamp())+offset
         return jwt.encode(dict(iss=ISSUER,aud=AUDIENCE,client_id=CLIENT,sub=principal,
