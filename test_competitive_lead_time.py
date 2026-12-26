@@ -23,3 +23,6 @@ class LeadTimeTests(unittest.TestCase):
         r=evaluate([],[],0,100,20)
         self.assertIsNone(r["early_recall"])
         self.assertIsNone(r["median_lead_seconds"])
+
+# Include the comparison contract in root unittest discovery.
+from quality_lab.test_lead_time_comparison_contract import TestPairedLeadTimeComparison
