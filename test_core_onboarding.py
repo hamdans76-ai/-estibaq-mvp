@@ -28,6 +28,19 @@ class OnboardingTests(unittest.TestCase):
         self.lab.start()
         self.ingest()
 
+    def test_intake_gate_blocks_inconsistent_profile(self):
+        self.a.approve_source(self.t(APPROVER),TENANT,SERVICE,SOURCE)
+        self.assertTrue(self.a.intake_readiness(self.t(OWNER),TENANT,SERVICE)["lab_ready"])
+        self.a.save_profile(self.t(OWNER),TENANT,"منشأة","SA","food",2)
+        self.assertIn("branch_count_mismatch",self.a.intake_readiness(self.t(OWNER),TENANT,SERVICE)["issues"])
+        with self.assertRaises(PermissionError):
+            self.a.start_pilot(self.t(OWNER),TENANT,SERVICE,PILOT,14)
+        self.a.add_branch(self.t(OWNER),TENANT,"b2","فرع ثان")
+        with self.assertRaises(PermissionError):
+            self.a.start_pilot(self.t(OWNER),TENANT,SERVICE,PILOT,14)
+        self.a.set_branch_city(self.t(OWNER),TENANT,"b2","جدة")
+        self.a.start_pilot(self.t(OWNER),TENANT,SERVICE,PILOT,14)
+
     def test_branch_city_persistence(self):
         self.a.set_branch_city(self.t(OWNER),TENANT,"branch-1","الرياض")
         self.assertEqual(self.lab.reopen().branch_cities(self.t(OWNER),TENANT),[("branch-1","الرياض")])
@@ -50,7 +63,7 @@ class OnboardingTests(unittest.TestCase):
             self.a.import_branches(self.t(ANALYST),TENANT,rows)
 
     def test_authenticated_profile_persistence(self):
-        self.assertIsNone(self.a.read_profile(self.t(OWNER),TENANT))
+        self.assertIsNotNone(self.a.read_profile(self.t(OWNER),TENANT))
         saved=self.a.save_profile(self.t(OWNER),TENANT,"منشأة تجريبية","SA","food",1)
         self.assertEqual(self.lab.reopen().read_profile(self.t(OWNER),TENANT),saved)
         with self.assertRaises(PermissionError):
