@@ -55,6 +55,8 @@ class DemoLab:
         a=self.api;t=self.token
         a.create_org(t(OPERATOR),tenant,"منشأة افتراضية",owner)
         a.add_branch(t(owner),tenant,"branch-1","فرع تجريبي")
+        a.save_profile(t(owner),tenant,"منشأة افتراضية","SA","food",1)
+        a.set_branch_city(t(owner),tenant,"branch-1","الرياض")
         a.add_department(t(owner),tenant,"branch-1","dept-1","قسم العمليات")
         a.add_service(t(owner),tenant,"dept-1",SERVICE,"التوصيل")
         for principal,role in ((analyst,"analyst"),(APPROVER,"source_approver"),(reviewer,"reviewer"),(VIEWER,"viewer")):
