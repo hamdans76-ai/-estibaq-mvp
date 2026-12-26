@@ -81,6 +81,11 @@ def render_onboarding():
                     lab.api.import_branches(lab.token(OWNER),TENANT,branches)
                     if lab.reopen().import_branches(lab.token(OWNER),TENANT,branches)!=0:
                         raise RuntimeError("branch roundtrip mismatch")
+                city_rows=tuple((v["id"],{"r":"الرياض","j":"جدة"}[v["city_id"]]) for v in reviewed["candidates"])
+                for branch,city in city_rows:
+                    lab.api.set_branch_city(lab.token(OWNER),TENANT,branch,city)
+                if sorted(lab.reopen().branch_cities(lab.token(OWNER),TENANT))!=sorted(city_rows):
+                    raise RuntimeError("city roundtrip mismatch")
                 actual=lab.reopen().structure(lab.token(OWNER),TENANT)["branches"]
                 if sorted(actual)!=sorted(branches):
                     raise RuntimeError("unexpected persisted branches")
