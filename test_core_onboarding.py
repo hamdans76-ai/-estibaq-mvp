@@ -106,7 +106,12 @@ class OnboardingTests(unittest.TestCase):
             restored.report(self.t(VIEWER),"pilot-demo-other",SERVICE)
         self.a.assign(self.t(OWNER),TENANT,SERVICE,VIEWER,"viewer",False)
         with self.assertRaises(PermissionError):self.report()
-        self.assertEqual(restored.report(self.t(VIEWER),TENANT,SERVICE)["reviewed"],1)
+        with self.assertRaises(PermissionError):
+            restored.report(self.t(VIEWER),TENANT,SERVICE)
+        with self.assertRaises(PermissionError):
+            restored.source_scope(self.t(VIEWER),TENANT,SERVICE)
+        self.assertFalse(hasattr(restored,"ingest"))
+        self.assertFalse(hasattr(restored,"assign"))
 
     def test_requires_source_approval_and_roles(self):
         with self.assertRaises(PermissionError):self.a.start_pilot(self.t(OWNER),TENANT,SERVICE,PILOT,14)
