@@ -11,6 +11,17 @@ def render_onboarding():
     now=datetime(2026,12,26,12,tzinfo=timezone.utc)
     st.subheader("Connect | تهيئة المنشأة")
     st.caption("محاكاة فقط، لا اتصال أو حفظ في سجل الإنتاج")
+    from quality_lab.connect_org_profile import profile, reconcile_count, COUNTRIES, SECTORS
+    with st.expander("ملف المنشأة",expanded=True):
+        name=st.text_input("اسم المنشأة",value="منشأة تجريبية",key="org_name")
+        country=st.selectbox("الدولة",COUNTRIES,format_func=lambda k:dict(zip(COUNTRIES,("السعودية","الإمارات","قطر","الكويت","البحرين","عمان")))[k],key="org_country")
+        sector=st.selectbox("النشاط",SECTORS,format_func=lambda k:dict(zip(SECTORS,("المطاعم","التجزئة","الضيافة","الصحة","الحكومة","المالية","التجارة الإلكترونية","أخرى")))[k],key="org_sector")
+        count=st.number_input("عدد الفروع المتوقع",min_value=1,max_value=100000,value=3,step=1,key="org_count")
+    try:
+        draft=profile(name,country,sector,count,tenant="demo",roles={"owner"})
+    except ValueError:
+        draft=None
+        st.warning("راجع اسم المنشأة والحقول المطلوبة")
     locations=[row(provider="google",account_id="g",location_id=str(i),name=n,city_id=c)
                for i,(n,c) in enumerate([("العليا","r"),("النرجس","r"),("الروضة","j")],1)]
     staged=stage(locations,tenant="demo",roles={"analyst"})
@@ -42,13 +53,14 @@ def render_onboarding():
     st.table([{"الحساب":k,"حالة التفويض":v} for k,v in result["permissions"].items()])
     st.info("لا يبدأ الرصد الحقيقي من هذه المحاكاة")
 
-    if st.button("تطبيق نطاق الرصد التجريبي"):
+    if st.button("تطبيق نطاق الرصد التجريبي",disabled=draft is None):
         from quality_lab.connect_onboarding_scope import build_scope
         cities=[row(id="r",name="الرياض"),row(id="j",name="جدة")]
         accounts=[row(id=k,scope="organization",name=k) for k in ("google","instagram","tiktok")]
         scoped=build_scope(cities,reviewed,accounts,targets,policies,grants,connections,
                            tenant="demo",roles={"analyst"},as_of=now)
         st.session_state["connect_lab_scope"]=scoped
+        st.session_state["connect_org_profile"]=draft
         st.session_state.pop("connect_shared_selection",None)
         st.session_state.pop("connect_scope_labels",None)
         for key in list(st.session_state.keys()):
@@ -62,6 +74,12 @@ def render_onboarding():
         coverage=summarize([dict(c,channel=c["account_id"]) for c in applied["connections"]],tenant="demo",roles={"analyst"},as_of=now)
         gate=readiness(applied["registry"],coverage,tenant="demo",roles={"analyst"})
         st.subheader("مراجعة جاهزية البيانات")
+        saved=st.session_state.get("connect_org_profile")
+        if saved is not None:
+            comparison=reconcile_count(saved,applied["registry"])
+            if not comparison["match"]:
+                st.warning(f'عدد الفروع المعلن {comparison["declared"]} والمسجل {comparison["registered"]} — راجع الفرق')
+            st.caption("هوية المنشأة غير متحققة خارجيا")
         labels={"no_branches":"أضف فرعا","no_accounts":"حدد مصادر البيانات","missing_branch_name":"أكمل أسماء الفروع","incomplete_connection":"أكمل تفويض الحسابات","stale_connection":"حدّث مزامنة الحسابات"}
         for issue in gate["issues"]:
             st.warning(labels[issue])
