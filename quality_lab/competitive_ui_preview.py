@@ -45,6 +45,10 @@ def render():
                     del st.session_state[key]
         st.button("الانتقال إلى جميع النطاقات",key="clear_shared_scope",on_click=clear_scope)
     st.divider()
+    journey=st.session_state.get("connect_journey_gate")
+    if journey is not None and journey["recommendation_mode"]=="withheld" and section in ("التحليل والأثر","المعالجة","التقارير"):
+        st.warning("مخرجات التوصية محجوبة: استكمل مراجعة جودة المدخلات في تهيئة المنشأة")
+        return
     if section=="نظرة عامة":
         st.subheader("استباق Pulse | القرار أولا")
         st.caption("بيانات ومسؤوليات افتراضية، لا اتصال بمنشأة حقيقية")
