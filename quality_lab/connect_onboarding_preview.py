@@ -75,6 +75,12 @@ def render_onboarding():
             try:
                 lab.provision()
                 saved=lab.api.save_profile(lab.token(OWNER),TENANT,draft["name"],draft["country"],draft["sector"],draft["declared_branch_count"])
+                branches=tuple((v["id"],v["name"]) for v in reviewed["candidates"])
+                if branches:
+                    lab.api.import_branches(lab.token(OWNER),TENANT,branches)
+                    if lab.reopen().import_branches(lab.token(OWNER),TENANT,branches)!=0:
+                        raise RuntimeError("branch roundtrip mismatch")
+                st.caption(f"تم اختبار حفظ {len(branches)} من الفروع المختارة دون تكرار")
                 restored=lab.reopen().read_profile(lab.token(OWNER),TENANT)
                 if restored!=saved:
                     raise RuntimeError("profile roundtrip mismatch")
