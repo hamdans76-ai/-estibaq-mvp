@@ -126,6 +126,20 @@ class OnboardingTests(unittest.TestCase):
         self.assertEqual(self.run_review()["accepted"],5)
         with self.assertRaises(ValueError):self.ingest((dict(records(("x",),8)[0],synthetic=False),))
 
+    def test_source_scope_is_authorized_and_tracks_revocation(self):
+        self.active()
+        rows=self.a.source_scope(self.t(OWNER),TENANT,SERVICE)
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]["source"],SOURCE)
+        self.assertEqual(rows[0]["branch"],"branch-1")
+        self.assertEqual(rows[0]["department"],"dept-1")
+        self.assertEqual(rows[0]["city"],"الرياض")
+        self.assertEqual(rows[0]["status"],"approved")
+        with self.assertRaises(PermissionError):
+            self.a.source_scope(self.t(ANALYST),"pilot-demo-other",SERVICE)
+        self.a.revoke_source(self.t(APPROVER),TENANT,SERVICE,SOURCE)
+        self.assertEqual(self.a.source_scope(self.t(OWNER),TENANT,SERVICE)[0]["status"],"revoked")
+
     def test_continuous_readiness_preserves_history(self):
         self.active()
         original=self.run_review()
