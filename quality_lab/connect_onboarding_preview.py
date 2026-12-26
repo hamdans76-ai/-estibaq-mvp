@@ -73,7 +73,8 @@ def render_onboarding():
             from quality_lab.core_onboarding_demo import DemoLab,OWNER,TENANT
             lab=DemoLab()
             try:
-                lab.provision()
+                from quality_lab.core_onboarding import OPERATOR
+                lab.api.create_org(lab.token(OPERATOR),TENANT,draft['name'],OWNER)
                 saved=lab.api.save_profile(lab.token(OWNER),TENANT,draft["name"],draft["country"],draft["sector"],draft["declared_branch_count"])
                 branches=tuple((v["id"],v["name"]) for v in reviewed["candidates"])
                 if branches:
@@ -81,6 +82,8 @@ def render_onboarding():
                     if lab.reopen().import_branches(lab.token(OWNER),TENANT,branches)!=0:
                         raise RuntimeError("branch roundtrip mismatch")
                 st.caption(f"تم اختبار حفظ {len(branches)} من الفروع المختارة دون تكرار")
+                if len(branches)!=draft["declared_branch_count"]:
+                    st.warning("عدد الفروع المختارة لا يطابق العدد المعلن")
                 restored=lab.reopen().read_profile(lab.token(OWNER),TENANT)
                 if restored!=saved:
                     raise RuntimeError("profile roundtrip mismatch")
