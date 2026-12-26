@@ -422,6 +422,25 @@ class Onboarding:
             self._event(db,a,n,tenant,service,"complaints_ingested",str(inserted))
             return inserted
 
+    def ingest_csv(self,token,tenant,service,pilot,source,payload):
+        """Bounded synthetic CSV adapter; all writes use the existing atomic gate."""
+        import csv
+        import io
+        if type(payload) is not bytes or not 1<=len(payload)<=1024*1024:
+            raise ValueError("bounded CSV bytes required")
+        try:
+            reader=csv.reader(io.StringIO(payload.decode("utf-8-sig"),newline=""),strict=True)
+            if next(reader,None)!=["id","author","text","synthetic"]:
+                raise ValueError("invalid CSV header")
+            rows=[]
+            for row in reader:
+                if len(row)!=4 or row[3]!="true" or len(rows)>=MAX_ROWS:
+                    raise ValueError("invalid synthetic CSV row")
+                rows.append(dict(id=row[0],author=row[1],text=row[2],synthetic=True))
+        except (UnicodeError,csv.Error) as exc:
+            raise ValueError("invalid CSV encoding or syntax") from exc
+        return self.ingest(token,tenant,service,pilot,source,tuple(rows))
+
     def _neighbors(self,rows):
         if self._encoder is None:
             return dict(status="not_configured",count=None,dimensions=None,threshold=None)
