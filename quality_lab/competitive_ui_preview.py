@@ -95,10 +95,7 @@ def render():
         a,b=st.columns(2)
         a.metric("القنوات المتصلة",f'{result["connected"]} / {result["total"]}')
         b.metric("القنوات حديثة المزامنة",f'{result["fresh"]} / {result["total"]}')
-        import html
-        def ring(label, fraction, color):
-            percent=round(100*fraction)
-            return f'<div style="text-align:center;background:#14253A;border-radius:16px;padding:12px"><svg viewBox="0 0 120 120" width="120" role="img" aria-label="{html.escape(label)} {percent}%"><circle cx="60" cy="60" r="47" fill="none" stroke="#294059" stroke-width="9"/><circle cx="60" cy="60" r="47" fill="none" stroke="{color}" stroke-width="9" stroke-linecap="round" stroke-dasharray="{fraction*295.31:.2f} 295.31" transform="rotate(-90 60 60)"/><text x="60" y="67" fill="#F4F8FC" text-anchor="middle" font-size="23">{percent}%</text></svg><p>{html.escape(label)}</p></div>'
+        from quality_lab.connect_visual import ring
         a.markdown(ring("القنوات المتصلة",result["connected_fraction"],"#39D6BE"),unsafe_allow_html=True)
         b.markdown(ring("حداثة المزامنة",result["fresh_fraction"],"#EAB308"),unsafe_allow_html=True)
         st.progress(result["fresh_fraction"])
