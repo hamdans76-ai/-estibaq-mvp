@@ -56,8 +56,31 @@ class DemoLab:
                 raise RuntimeError("snapshot integrity failure")
             if dest.execute("PRAGMA foreign_key_check").fetchall():
                 raise RuntimeError("snapshot foreign key failure")
-        return Onboarding(target,keys=lambda:(VerificationKey("demo",self.key.public_key()),),
+        # Restored data is offline evidence only. Every read requires current
+        # authorization in the original live lab; no restored write API is exposed.
+        restored=Onboarding(target,keys=lambda:(VerificationKey("demo",self.key.public_key()),),
                           audit_key=self.audit_key,clock=self.clock)
+        live=self.api
+        class RecoveryView:
+            def report(self,token,tenant,service):
+                current=live.report(token,tenant,service)
+                historical=restored.report(token,tenant,service)
+                if current!=historical:
+                    raise PermissionError("recovery report differs from live authorized view")
+                return historical
+            def source_scope(self,token,tenant,service):
+                current=live.source_scope(token,tenant,service)
+                historical=restored.source_scope(token,tenant,service)
+                if current!=historical:
+                    raise PermissionError("recovery scope differs from live authorized view")
+                return historical
+            def read_profile(self,token,tenant):
+                current=live.read_profile(token,tenant)
+                historical=restored.read_profile(token,tenant)
+                if current!=historical:
+                    raise PermissionError("recovery profile differs from live authorized view")
+                return historical
+        return RecoveryView()
 
     def token(self,principal,*,key=None,offset=0):
         stamp=int(self.clock().timestamp())+offset
