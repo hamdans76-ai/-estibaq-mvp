@@ -69,3 +69,33 @@ def compare(events, candidate_alerts, baseline_alerts, start, end, horizon):
                 median_lead_delta_seconds=delta("median_lead_seconds"),
                 lead_delta_is_paired=False,
                 superiority_established=False, release_authorized=False)
+
+
+def replay_snapshots(rows, *, start, end, min_transactions=100,
+                     min_complaints=3, baseline_count=10, rate_threshold=20):
+    """Synthetic fixed-policy replay; not the deployed risk engine.
+    Rows: (episode_id, observed_at, available_at, transactions, complaints).
+    Counts are complete interval aggregates supplied by the caller.
+    Episode labels are evaluation fixtures, not independently verified truth.
+    """
+    values = (start, end, min_transactions, min_complaints,
+              baseline_count, rate_threshold)
+    if any(type(v) is not int for v in values) or start >= end or min(values[2:]) <= 0:
+        raise ValueError("invalid replay policy")
+    candidate, baseline, abstentions = [], [], 0
+    seen = set()
+    for key, observed, available, n, c in sorted(rows, key=lambda r: r[2]):
+        if (not isinstance(key, str) or not key
+                or any(type(v) is not int for v in (observed, available, n, c))
+                or not start <= observed <= available <= end or min(n, c) < 0
+                or (key, observed) in seen):
+            raise ValueError("invalid or duplicate snapshot")
+        seen.add((key, observed))
+        if c >= baseline_count:
+            baseline.append((key, available))
+        if n < min_transactions:
+            abstentions += 1
+        elif c >= min_complaints and 1000*c >= rate_threshold*n:
+            candidate.append((key, available))
+    return dict(candidate=candidate, baseline=baseline, abstentions=abstentions,
+                synthetic=True, release_authorized=False)
