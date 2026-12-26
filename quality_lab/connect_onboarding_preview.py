@@ -55,3 +55,16 @@ def render_onboarding():
             if key=="geo_city" or key.startswith(("geo_branch_","geo_account_")):
                 del st.session_state[key]
         st.success("تم تطبيق النطاق في جلسة الاختبار فقط")
+    applied=st.session_state.get("connect_lab_scope")
+    if applied is not None:
+        from quality_lab.connect_intake_readiness import readiness
+        from quality_lab.connect_coverage import summarize
+        coverage=summarize([dict(c,channel=c["account_id"]) for c in applied["connections"]],tenant="demo",roles={"analyst"},as_of=now)
+        gate=readiness(applied["registry"],coverage,tenant="demo",roles={"analyst"})
+        st.subheader("مراجعة جاهزية البيانات")
+        labels={"no_branches":"أضف فرعا","no_accounts":"حدد مصادر البيانات","missing_branch_name":"أكمل أسماء الفروع","incomplete_connection":"أكمل تفويض الحسابات","stale_connection":"حدّث مزامنة الحسابات"}
+        for issue in gate["issues"]:
+            st.warning(labels[issue])
+        if not gate["issues"]:
+            st.success("اجتازت البيانات فحص الجاهزية المختبري")
+        st.caption("فحص النطاق المطبق فقط، لا اعتماد لصحة البيانات الفعلية أو القرار")
