@@ -53,7 +53,10 @@ def render_onboarding():
     st.table([{"الحساب":k,"حالة التفويض":v} for k,v in result["permissions"].items()])
     st.info("لا يبدأ الرصد الحقيقي من هذه المحاكاة")
 
-    if st.button("تطبيق نطاق الرصد التجريبي",disabled=draft is None):
+    scope_ready=draft is not None and len(reviewed["candidates"])==draft["declared_branch_count"]
+    if not scope_ready:
+        st.warning("طابق عدد الفروع مع الملف قبل تطبيق نطاق الرصد")
+    if st.button("تطبيق نطاق الرصد التجريبي",disabled=not scope_ready):
         from quality_lab.connect_onboarding_scope import build_scope
         cities=[row(id="r",name="الرياض"),row(id="j",name="جدة")]
         accounts=[row(id=k,scope="organization",name=k) for k in ("google","instagram","tiktok")]
