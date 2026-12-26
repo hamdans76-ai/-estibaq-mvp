@@ -26,6 +26,17 @@ def render():
     st.title("استباق | ESTIBAQ")
     st.caption("رؤية مبكرة. قرار أفضل. | عرض تصميم اصطناعي مستقل")
     section=st.radio("أقسام العرض",SECTIONS,horizontal=True)
+    selected_scope=st.session_state.get("connect_shared_selection")
+    if selected_scope is not None:
+        st.caption("سياق الرصد المحفوظ | المدينة: "+str(selected_scope["city"] or "الكل")+" | الفرع: "+str(selected_scope["branch"] or "الكل")+" | الحساب: "+str(selected_scope["account"] or "الكل"))
+        if section not in ("الرصد الجغرافي","التحقق والجودة"):
+            st.caption("هذا القسم لا يطبق المرشح المشترك بعد")
+        if st.button("الانتقال إلى جميع النطاقات",key="clear_shared_scope"):
+            st.session_state.pop("connect_shared_selection",None)
+            for key in list(st.session_state.keys()):
+                if key=="geo_city" or key.startswith(("geo_branch_","geo_account_")):
+                    del st.session_state[key]
+            st.rerun()
     st.divider()
     if section=="نظرة عامة":
         st.subheader("استباق Pulse | القرار أولا")
