@@ -100,5 +100,20 @@ class ExposureCompareTests(unittest.TestCase):
             compare(self.before,after)
 
 
+    def test_adaptive_evidence_validated_scope(self):
+        from quality_lab.core_exposure_compare import compare_adaptive_evidence
+        r=compare_adaptive_evidence(self.before,self.after,tenant="demo",roles={"analyst"})
+        self.assertIsNotNone(r["evidence"]["increase_p"])
+        self.assertFalse(r["auto_alert"])
+        with self.assertRaises(PermissionError):
+            compare_adaptive_evidence(self.before,self.after,tenant="other",roles={"analyst"})
+
+    def test_adaptive_evidence_missing_coverage(self):
+        from quality_lab.core_exposure_compare import compare_adaptive_evidence
+        a,b,_=scenario(self.day,complete=False)
+        r=compare_adaptive_evidence(a,b,tenant="demo",roles={"analyst"})
+        self.assertIsNone(r["evidence"])
+
+
 if __name__=="__main__":
     unittest.main()
