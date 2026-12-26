@@ -101,7 +101,7 @@ def render_onboarding():
     with st.expander("اختبار استيراد الشكاوى"):
         st.caption("بيانات اصطناعية ثابتة فقط، قاعدة مؤقتة مستقلة عن ملف المنشأة")
         if st.button("اختبار الاستيراد والتحليل",key="signed_csv_test"):
-            from quality_lab.core_onboarding_demo import DemoLab,ANALYST,VIEWER,TENANT,SERVICE,SOURCE,PILOT
+            from quality_lab.core_onboarding_demo import DemoLab,ANALYST,VIEWER,REVIEWER,TENANT,SERVICE,SOURCE,PILOT
             lab=DemoLab()
             try:
                 lab.provision()
@@ -117,6 +117,14 @@ def render_onboarding():
                 st.metric("الشكاوى المقبولة",accepted)
                 st.metric("الشكاوى المكررة المستبعدة",5-repeated)
                 st.metric("مرشحات الإنذار للمراجعة",len(report["alerts"]))
+                aid=report["alerts"][0][0]
+                lab.api.record_action(lab.token(ANALYST),TENANT,SERVICE,aid,"مراجعة الطلبات","synthetic-csv-action")
+                lab.api.verify_action(lab.token(REVIEWER),TENANT,SERVICE,aid,5,2,"synthetic-csv-review")
+                final=lab.reopen().report(lab.token(VIEWER),TENANT,SERVICE)
+                if final["reviewed"]!=1 or not any(a[0]==aid and a[3]=="reviewed" for a in final["alerts"]):
+                    raise RuntimeError("synthetic review persistence mismatch")
+                st.metric("الإنذارات التي تمت مراجعتها",final["reviewed"])
+                st.caption("الأعداد قبل وبعد الإجراء افتراضية وليست قياس أثر فعلي أو إثبات سببي")
                 st.success("نجح اختبار الاستيراد والتحليل المختبري")
             finally:
                 lab.close()
