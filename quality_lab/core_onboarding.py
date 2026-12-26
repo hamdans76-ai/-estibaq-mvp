@@ -225,6 +225,29 @@ class Onboarding:
             row=db.execute("SELECT payload FROM org_profile WHERE tenant=?",(tenant,)).fetchone()
             return json.loads(row[0]) if row else None
 
+    def import_branches(self,token,tenant,rows):
+        """Atomic, repeatable import of reviewed synthetic branch identifiers."""
+        if type(rows) is not tuple or not 1<=len(rows)<=100:
+            raise ValueError("bounded branch batch required")
+        with self._tx(token) as (db,a,n):
+            self._owner(db,a,tenant)
+            seen=set()
+            inserted=0
+            for id,name in rows:
+                _slug(id);_text(name)
+                if id in seen:
+                    raise ValueError("duplicate branch identifier")
+                seen.add(id)
+                prior=db.execute("SELECT name FROM branch WHERE tenant=? AND id=?",(tenant,id)).fetchone()
+                if prior:
+                    if prior[0]!=name:
+                        raise ValueError("conflicting branch name")
+                    continue
+                db.execute("INSERT INTO branch VALUES (?,?,?)",(tenant,id,name))
+                self._event(db,a,n,tenant,"","branch_added",id)
+                inserted+=1
+            return inserted
+
     def add_branch(self,token,tenant,id,name):
         _slug(id);_text(name)
         with self._tx(token) as (db,a,n):
