@@ -113,6 +113,16 @@ def render():
             st.write(f"{LABELS.get(principal,principal)} | {grant} | "+("ممنوحة" if enabled else "مسحوبة"))
     for pid,start,end,status in report["pilots"]:
         st.write(f"{pid} | {start[:10]} إلى {end[:10]} | {STATUS.get(status,status)}")
+    st.subheader("جاهزية القرار")
+    scopes=a.source_scope(t,tenant,service)
+    for scope in scopes:
+        st.caption(f"نطاق المصدر: {scope['branch']} | {scope['city']} | {scope['channel']} | {STATUS.get(scope['status'],scope['status'])}")
+    if role==OWNER:
+        readiness=a.intake_readiness(t,tenant,service)
+        st.write("جاهزية المدخلات: "+("اجتازت الفحص المختبري" if readiness["lab_ready"] else "تحتاج مراجعة"))
+        for issue in readiness["issues"]:
+            st.caption(issue)
+    st.info("التقييم اللغوي المستقل والاعتماد الأمني والأثر السببي غير مثبتة في هذا التقرير.")
     st.subheader("الإنذارات والتقارير")
     c1,c2=st.columns(2)
     c1.metric("قيد المراجعة",report["pending"])
