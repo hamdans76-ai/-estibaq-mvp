@@ -1,0 +1,43 @@
+"""Isolated onboarding journey using existing lab contracts."""
+from datetime import datetime, timezone, timedelta
+import streamlit as st
+from quality_lab.connect_location_import import stage, reconcile, review
+from quality_lab.connect_permission_coverage import evaluate
+from quality_lab.connect_visual import ring
+
+def render_onboarding():
+    def row(**kw):
+        return dict(tenant="demo",synthetic=True,**kw)
+    now=datetime(2026,12,26,12,tzinfo=timezone.utc)
+    st.subheader("Connect | تهيئة المنشأة")
+    st.caption("محاكاة فقط، لا اتصال أو حفظ في سجل الإنتاج")
+    locations=[row(provider="google",account_id="g",location_id=str(i),name=n,city_id=c)
+               for i,(n,c) in enumerate([("العليا","r"),("النرجس","r"),("الروضة","j")],1)]
+    staged=stage(locations,tenant="demo",roles={"analyst"})
+    existing=[row(id="r1",source_key=("google","g","1"))]
+    matches=reconcile(staged,existing,tenant="demo",roles={"owner"})["matches"]
+    decisions={}
+    for match in matches:
+        key=match["source_key"]
+        loc=staged[key]
+        if st.checkbox(loc["name"]+" | "+("مسجل سابقا" if match["existing_branch_id"] else "جديد"),value=True,key="import_"+key[2]):
+            decisions[key]=dict(accept=True,branch_id=match["existing_branch_id"] or "new_"+key[2],city_id=loc["city_id"])
+    reviewed=review(staged,decisions,tenant="demo",roles={"owner"},cities={"r","j"})
+    st.write(f'مرشحات الفروع المختارة: {len(reviewed["candidates"])}')
+    st.caption("اختيار تجريبي وليس اعتماد مالك حقيقي")
+    targets=[row(account_id=k,provider=k,capability="read") for k in ("google","instagram","tiktok")]
+    policies=[dict(synthetic=True,provider=k,commercial_approved=k!="tiktok",capabilities=["read"]) for k in ("google","instagram","tiktok")]
+    grants=[]
+    connections=[]
+    for target in targets:
+        k=target["account_id"]
+        if st.checkbox("محاكاة تفويض "+k,value=k=="google",key="grant_"+k):
+            grants.append(dict(target,customer_approved=True,capabilities=["read"],expires_at=now+timedelta(days=1)))
+        connections.append(row(account_id=k,state="connected",last_sync=now))
+    result=evaluate(targets,policies,grants,connections,tenant="demo",roles={"analyst"},as_of=now)
+    cov=result["coverage"]
+    for col,label,key,color in zip(st.columns(2),("اتصال الحسابات","حداثة المزامنة"),("connected","fresh"),("#39D6BE","#EAB308")):
+        col.metric(label,f'{cov[key]} / {cov["total"]}')
+        col.markdown(ring(label,cov[key]/cov["total"],color),unsafe_allow_html=True)
+    st.table([{"الحساب":k,"حالة التفويض":v} for k,v in result["permissions"].items()])
+    st.info("لا يبدأ الرصد الحقيقي من هذه المحاكاة")
