@@ -78,6 +78,26 @@ def render():
                            "إنذارات خاطئة":v["false_event_alerts"],"متأخر أو خارج النافذة":v["late_or_outside"]}
                           for k,v in failure_cases().items()], hide_index=True)
             st.caption("حسابات المحرك المختبري على بيانات اصطناعية، لا نتائج عملاء أو إثبات تفوق.")
+    elif section=="إدارة المنشأة":
+        from datetime import datetime, timezone, timedelta
+        from quality_lab.connect_coverage import summarize
+        st.subheader("تغطية قنوات المنشأة | Connect")
+        st.caption("حسابات افتراضية فقط، لا تفويض أو اتصال فعلي")
+        now=datetime(2026,12,26,12,tzinfo=timezone.utc)
+        rows=[dict(tenant="demo",synthetic=True,channel=c,state=s,last_sync=now-timedelta(hours=h) if h is not None else None)
+              for c,s,h in [("Google Business","connected",2),("Instagram","connected",4),
+                            ("WhatsApp Business","connected",30),("TikTok","pending",None),
+                            ("X","disconnected",None)]]
+        result=summarize(rows,tenant="demo",roles={"analyst"},as_of=now)
+        a,b=st.columns(2)
+        a.metric("القنوات المتصلة",f'{result["connected"]} / {result["total"]}')
+        b.metric("القنوات حديثة المزامنة",f'{result["fresh"]} / {result["total"]}')
+        st.progress(result["fresh_fraction"])
+        labels={"connected":"متصل","pending":"بانتظار الصلاحية","disconnected":"غير متصل"}
+        st.table([{"القناة":d["channel"],"الاتصال":labels[d["state"]],
+                   "المزامنة":"حديثة" if d["fresh"] else "متأخرة" if d["state"]=="connected" else "غير متاحة"}
+                  for d in result["details"]])
+        st.warning("التغطية تخص القنوات المحددة فقط، ولا تقيس نسبة آراء العملاء. حد الحداثة 24 ساعة افتراضي.")
     else:
         title,subtitle,detail=COPY[section]
         st.subheader(title)
