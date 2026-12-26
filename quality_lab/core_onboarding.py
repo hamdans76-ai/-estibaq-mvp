@@ -36,6 +36,7 @@ CREATE TABLE revoked_token(jti TEXT PRIMARY KEY);
 CREATE TABLE org(tenant TEXT PRIMARY KEY,name TEXT NOT NULL,owner TEXT NOT NULL REFERENCES identity(principal));
 CREATE TABLE org_profile(tenant TEXT PRIMARY KEY REFERENCES org, payload TEXT NOT NULL);
 CREATE TABLE branch(tenant TEXT NOT NULL REFERENCES org, id TEXT NOT NULL,name TEXT NOT NULL,PRIMARY KEY(tenant,id));
+CREATE TABLE branch_city(tenant TEXT NOT NULL, branch TEXT NOT NULL, city TEXT NOT NULL, PRIMARY KEY(tenant,branch), FOREIGN KEY(tenant,branch) REFERENCES branch(tenant,id));
 CREATE TABLE department(tenant TEXT NOT NULL,branch TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,
  PRIMARY KEY(tenant,id),FOREIGN KEY(tenant,branch) REFERENCES branch(tenant,id));
 CREATE TABLE service(tenant TEXT NOT NULL,department TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,
@@ -247,6 +248,19 @@ class Onboarding:
                 self._event(db,a,n,tenant,"","branch_added",id)
                 inserted+=1
             return inserted
+
+    def set_branch_city(self,token,tenant,branch,city):
+        _slug(branch);_text(city,120)
+        with self._tx(token) as (db,a,n):
+            self._owner(db,a,tenant)
+            _one(db,"SELECT id FROM branch WHERE tenant=? AND id=?",(tenant,branch))
+            db.execute("INSERT INTO branch_city VALUES (?,?,?) ON CONFLICT(tenant,branch) DO UPDATE SET city=excluded.city",(tenant,branch,city))
+            self._event(db,a,n,tenant,"","branch_city_saved",branch)
+
+    def branch_cities(self,token,tenant):
+        with self._tx(token) as (db,a,n):
+            self._owner(db,a,tenant)
+            return db.execute("SELECT branch,city FROM branch_city WHERE tenant=? ORDER BY branch",(tenant,)).fetchall()
 
     def add_branch(self,token,tenant,id,name):
         _slug(id);_text(name)
