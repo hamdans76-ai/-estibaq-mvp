@@ -80,6 +80,11 @@ def render_onboarding():
             if not comparison["match"]:
                 st.warning(f'عدد الفروع المعلن {comparison["declared"]} والمسجل {comparison["registered"]} — راجع الفرق')
             st.caption("هوية المنشأة غير متحققة خارجيا")
+            from quality_lab.first_tenant_journey import review_journey
+            journey=review_journey(saved,applied["registry"],coverage,tenant="demo",roles={"analyst"})
+            st.session_state["connect_journey_gate"]=journey
+            if journey["recommendation_mode"]=="withheld":
+                st.warning("التوصية غير متاحة حتى استكمال مراجعة جودة المدخلات")
         labels={"no_branches":"أضف فرعا","no_accounts":"حدد مصادر البيانات","missing_branch_name":"أكمل أسماء الفروع","incomplete_connection":"أكمل تفويض الحسابات","stale_connection":"حدّث مزامنة الحسابات"}
         for issue in gate["issues"]:
             st.warning(labels[issue])
