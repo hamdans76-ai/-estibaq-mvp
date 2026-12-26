@@ -49,3 +49,23 @@ def evaluate(events, alerts, start, end, horizon):
                 early_precision=tp/denominator if denominator else None,
                 early_recall=tp/len(eligible) if eligible else None,
                 release_authorized=False)
+
+
+def compare(events, candidate_alerts, baseline_alerts, start, end, horizon):
+    """Paired offline comparison on identical adjudicated events and window.
+    Inputs must be generated without future information; this function cannot
+    establish that provenance. No production or superiority claim.
+    """
+    truth = tuple(events)
+    candidate = evaluate(truth, candidate_alerts, start, end, horizon)
+    baseline = evaluate(truth, baseline_alerts, start, end, horizon)
+    def delta(key):
+        a, b = candidate[key], baseline[key]
+        return None if a is None or b is None else a - b
+    return dict(candidate=candidate, baseline=baseline,
+                recall_delta=delta("early_recall"),
+                precision_delta=delta("early_precision"),
+                false_event_alert_delta=delta("false_event_alerts"),
+                median_lead_delta_seconds=delta("median_lead_seconds"),
+                lead_delta_is_paired=False,
+                superiority_established=False, release_authorized=False)
