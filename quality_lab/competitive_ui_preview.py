@@ -26,19 +26,24 @@ def render():
     st.title("استباق | ESTIBAQ")
     st.caption("رؤية مبكرة. قرار أفضل. | عرض تصميم اصطناعي مستقل")
     section=st.radio("أقسام العرض",SECTIONS,horizontal=True)
+    if section=="التحقق والجودة" and st.checkbox("تعديل نطاق الرصد هنا",key="impact_edit_scope"):
+        with st.expander("تغيير نطاق الرصد",expanded=True):
+            from quality_lab.connect_location_preview import render_locations
+            render_locations(controls_only=True)
     selected_scope=st.session_state.get("connect_shared_selection")
     if selected_scope is not None:
         labels=st.session_state.get("connect_scope_labels",{})
         st.caption("سياق الرصد المحفوظ | المدينة: "+labels.get("city",str(selected_scope["city"] or "الكل"))+" | الفرع: "+labels.get("branch",str(selected_scope["branch"] or "الكل"))+" | الحساب: "+labels.get("account",str(selected_scope["account"] or "الكل")))
         if section not in ("الرصد الجغرافي","التحقق والجودة"):
             st.caption("هذا القسم لا يطبق المرشح المشترك بعد")
-        if st.button("الانتقال إلى جميع النطاقات",key="clear_shared_scope"):
+        def clear_scope():
             st.session_state.pop("connect_shared_selection",None)
             st.session_state.pop("connect_scope_labels",None)
+            st.session_state.pop("impact_edit_scope",None)
             for key in list(st.session_state.keys()):
                 if key=="geo_city" or key.startswith(("geo_branch_","geo_account_")):
                     del st.session_state[key]
-            st.rerun()
+        st.button("الانتقال إلى جميع النطاقات",key="clear_shared_scope",on_click=clear_scope)
     st.divider()
     if section=="نظرة عامة":
         st.subheader("استباق Pulse | القرار أولا")
