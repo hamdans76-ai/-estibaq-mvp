@@ -118,3 +118,32 @@ def replay_cases():
         out[name] = dict(metrics=compare(events,r["candidate"],r["baseline"],0,100,20),
                          abstentions=r["abstentions"],synthetic=True)
     return out
+
+
+def confirm_signals(rows, *, max_gap=86400):
+    """Offline candidate. Rows: scope, interval_start, interval_end,
+    available_at, qualifies, critical. Nonoverlapping intervals only.
+    Critical flags are supplied by an upstream reviewer, not inferred here.
+    Outputs review requests, never automatic crisis declarations.
+    """
+    if type(max_gap) is not int or max_gap <= 0:
+        raise ValueError("invalid gap")
+    rows = list(rows)
+    for key, start, end, available, qualifies, critical in rows:
+        if (not isinstance(key, str) or not key
+                or any(type(v) is not int for v in (start, end, available))
+                or not start < end <= available
+                or type(qualifies) is not bool or type(critical) is not bool):
+            raise ValueError("invalid signal")
+    previous = {}
+    output = []
+    for key, start, end, available, qualifies, critical in sorted(rows, key=lambda r: (r[3], r[1])):
+        prior = previous.get(key)
+        if prior and start < prior[0]:
+            raise ValueError("overlapping or out-of-order interval")
+        confirmed = bool(prior and prior[1] and qualifies and start-prior[0] <= max_gap)
+        state = "urgent_review" if critical else "alert_review" if confirmed else "watch" if qualifies else "radar"
+        output.append(dict(scope=key, available_at=available, state=state,
+                           release_authorized=False))
+        previous[key] = (end, qualifies)
+    return output
