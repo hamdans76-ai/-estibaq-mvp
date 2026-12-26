@@ -22,3 +22,23 @@ def benchmark():
                 "rate":fixed["candidate"]+urgent,"adaptive":alerts}
     return dict(metrics={k:evaluate(truth,v,0,100,30) for k,v in policies.items()},
                 synthetic=True,superiority_established=False,release_authorized=False)
+
+
+def failure_cases():
+    """Adversarial fixtures expose missed crises and reference mismatch."""
+    cases = {
+        "sudden_noncritical": ([("a",10,20,20,10000,100,10000,300,False)], [("a",25)]),
+        "sparse_real_crisis": ([("a",10,20,20,100,1,100,3,False),
+                                ("a",20,30,30,100,1,100,3,False)], [("a",40)]),
+        "seasonal_reference_mismatch": ([("a",10,20,20,10000,100,10000,300,False),
+                                          ("a",20,30,30,10000,100,10000,300,False)], []),
+        "late_data": ([("a",10,20,45,10000,100,10000,300,False),
+                       ("a",20,30,50,10000,100,10000,300,False)], [("a",40)]),
+    }
+    out = {}
+    for name,(rows,truth) in cases.items():
+        result = replay_adaptive_confirmation(rows,alpha=.05,min_rate_delta=5,max_gap=10)
+        alerts = [(s["scope"],s["available_at"]) for s in result["states"]
+                  if s["state"] in ("alert_review","urgent_review")]
+        out[name] = evaluate(truth,alerts,0,100,20)
+    return out
