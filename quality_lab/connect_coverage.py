@@ -32,3 +32,44 @@ def summarize(rows, *, tenant, roles, as_of, max_age=timedelta(hours=24)):
                 connected_fraction=connected/total if total else None,
                 fresh_fraction=fresh/total if total else None,
                 details=details,synthetic=True,release_authorized=False)
+
+
+def scoped_snapshot(targets, signals, *, tenant, roles, as_of, branch=None, account=None):
+    """Synthetic target inventory and observed signals; never infer safety from silence."""
+    if not isinstance(roles,(set,frozenset)) or "analyst" not in roles or not tenant:
+        raise PermissionError("coverage access denied")
+    inventory={}
+    for row in targets:
+        if row.get("tenant")!=tenant or row.get("synthetic") is not True:
+            raise PermissionError("target scope denied")
+        key=tuple(row.get(k) for k in ("branch","account","channel"))
+        if not all(isinstance(v,str) and v.strip() for v in key) or key in inventory:
+            raise ValueError("invalid or duplicate target")
+        inventory[key]=row
+    selected={k:v for k,v in inventory.items() if (branch is None or k[0]==branch)
+              and (account is None or k[1]==account)}
+    coverage=summarize([dict(v,channel=str(k)) for k,v in selected.items()],
+                       tenant=tenant,roles=roles,as_of=as_of)
+    evidence=[]
+    seen=set()
+    for signal in signals:
+        if signal.get("tenant")!=tenant or signal.get("synthetic") is not True:
+            raise PermissionError("signal scope denied")
+        key=tuple(signal.get(k) for k in ("branch","account","channel"))
+        sid=signal.get("id")
+        at=signal.get("available_at")
+        if key not in inventory or not isinstance(sid,str) or not sid or sid in seen:
+            raise ValueError("invalid signal identity")
+        seen.add(sid)
+        if not isinstance(at,datetime) or at.utcoffset() is None:
+            raise ValueError("invalid signal time")
+        if signal.get("severity") not in ("critical","review"):
+            raise ValueError("invalid severity")
+        if key in selected and at<=as_of:
+            evidence.append(dict(id=sid,branch=key[0],account=key[1],channel=key[2],severity=signal["severity"]))
+    risk=("urgent_review" if any(e["severity"]=="critical" for e in evidence) else
+          "review" if evidence else "no_observed_signal")
+    return dict(scope=dict(tenant=tenant,branch=branch,account=account,as_of=as_of),
+                coverage=coverage,risk=risk,evidence=evidence,
+                observation="complete_targets" if coverage["total"] and coverage["fresh"]==coverage["total"] else "limited",
+                safety_established=False,auto_alert=False,release_authorized=False)
