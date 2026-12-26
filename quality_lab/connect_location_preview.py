@@ -39,6 +39,8 @@ def render_locations():
     ids=[d["channel"] for d in initial["coverage"]["details"]]
     account=st.selectbox("الحساب",[None]+ids,format_func=lambda k:registry["accounts"][k]["name"] if k else "جميع الحسابات",key="geo_account_"+str(city)+"_"+str(branch))
     result=snapshot(registry,connections,signals,account=account,**args)
+    from quality_lab.connect_shared_selection import selection
+    st.session_state["connect_shared_selection"]=selection(registry,tenant="demo",roles=roles,city=city,branch=branch,account=account)
     cov=result["coverage"]
     from quality_lab.connect_visual import ring
     for col,label,key in zip(st.columns(2),("اتصال الحسابات","حداثة المزامنة"),("connected","fresh")):
