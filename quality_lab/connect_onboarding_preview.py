@@ -98,6 +98,28 @@ def render_onboarding():
                 st.success("نجح الحفظ والاسترجاع بالهوية الموقعة في المختبر")
             finally:
                 lab.close()
+    with st.expander("اختبار استيراد الشكاوى"):
+        st.caption("بيانات اصطناعية ثابتة فقط، قاعدة مؤقتة مستقلة عن ملف المنشأة")
+        if st.button("اختبار الاستيراد والتحليل",key="signed_csv_test"):
+            from quality_lab.core_onboarding_demo import DemoLab,ANALYST,VIEWER,TENANT,SERVICE,SOURCE,PILOT
+            lab=DemoLab()
+            try:
+                lab.provision()
+                lab.start()
+                payload=("id,author,text,synthetic\n"+"".join(
+                    f"csv-{i},synthetic-author-{i},طلبي ما وصل,true\n" for i in range(5))).encode("utf-8")
+                accepted=lab.api.ingest_csv(lab.token(ANALYST),TENANT,SERVICE,PILOT,SOURCE,payload)
+                repeated=lab.api.ingest_csv(lab.token(ANALYST),TENANT,SERVICE,PILOT,SOURCE,payload)
+                result=lab.api.analyze(lab.token(ANALYST),TENANT,SERVICE,PILOT,"support")
+                report=lab.reopen().report(lab.token(VIEWER),TENANT,SERVICE)
+                if accepted!=5 or repeated!=0 or result["accepted"]!=5 or not report["alerts"]:
+                    raise RuntimeError("synthetic CSV journey mismatch")
+                st.metric("الشكاوى المقبولة",accepted)
+                st.metric("الشكاوى المكررة المستبعدة",5-repeated)
+                st.metric("مرشحات الإنذار للمراجعة",len(report["alerts"]))
+                st.success("نجح اختبار الاستيراد والتحليل المختبري")
+            finally:
+                lab.close()
     applied=st.session_state.get("connect_lab_scope")
     if applied is not None:
         from quality_lab.connect_intake_readiness import readiness
