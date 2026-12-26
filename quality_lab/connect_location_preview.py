@@ -21,6 +21,17 @@ def render_locations():
     signals=[row(account_id="g1",source_id="s1",verified_branch_id="r1",severity="critical",available_at=now),
              row(account_id="ig",source_id="s2",severity="critical",available_at=now)]
     st.subheader("Pulse | الرصد الجغرافي المتزامن")
+    applied=st.session_state.get("connect_lab_scope")
+    if applied is not None:
+        registry=applied["registry"]
+        cities=list(registry["cities"].values())
+        branches=list(registry["branches"].values())
+        connections=applied["connections"]
+        st.info("نطاق التهيئة التجريبي — لا يمثل سجل المخاطر التاريخي")
+        st.warning("الأدلة السابقة في السيناريو الأصلي: "+str(len(signals))+" — محفوظة للعرض المستقل أدناه")
+        with st.expander("الأدلة السابقة خارج نطاق التهيئة"):
+            st.table(signals)
+        signals=[]
     city=st.selectbox("المدينة",[None]+[c["id"] for c in cities],format_func=lambda k:registry["cities"][k]["name"] if k else "جميع المدن",key="geo_city")
     branch=st.selectbox("الفرع",[None]+[b["id"] for b in branches if city is None or b["city_id"]==city],format_func=lambda k:registry["branches"][k]["name"] if k else "جميع الفروع",key="geo_branch_"+str(city))
     args=dict(tenant="demo",roles=roles,as_of=now,city=city,branch=branch)
