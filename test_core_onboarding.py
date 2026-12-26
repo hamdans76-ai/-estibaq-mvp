@@ -93,6 +93,21 @@ class OnboardingTests(unittest.TestCase):
         self.a.end_pilot(self.t(OWNER),TENANT,SERVICE,PILOT)
         with self.assertRaises(PermissionError):self.ingest()
 
+    def test_snapshot_restores_review_and_isolation(self):
+        self.active()
+        self.run_review()
+        aid=self.report()["alerts"][0][0]
+        self.a.record_action(self.t(ANALYST),TENANT,SERVICE,aid,"review","synthetic-action")
+        self.a.verify_action(self.t(REVIEWER),TENANT,SERVICE,aid,5,2,"synthetic-review")
+        restored=self.lab.restore_snapshot()
+        self.assertEqual(restored.report(self.t(VIEWER),TENANT,SERVICE),self.report())
+        self.assertEqual(restored.read_profile(self.t(OWNER),TENANT),self.a.read_profile(self.t(OWNER),TENANT))
+        with self.assertRaises(PermissionError):
+            restored.report(self.t(VIEWER),"pilot-demo-other",SERVICE)
+        self.a.assign(self.t(OWNER),TENANT,SERVICE,VIEWER,"viewer",False)
+        with self.assertRaises(PermissionError):self.report()
+        self.assertEqual(restored.report(self.t(VIEWER),TENANT,SERVICE)["reviewed"],1)
+
     def test_requires_source_approval_and_roles(self):
         with self.assertRaises(PermissionError):self.a.start_pilot(self.t(OWNER),TENANT,SERVICE,PILOT,14)
         with self.assertRaises(PermissionError):self.a.approve_source(self.t(OWNER),TENANT,SERVICE,SOURCE)
