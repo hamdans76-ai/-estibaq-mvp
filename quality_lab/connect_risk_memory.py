@@ -51,3 +51,31 @@ class RiskMemory(AuditStore):
         return [dict(e,source_active=e["account_id"] in active_accounts,
                      branch_active=None if e["branch_id"] is None else e["branch_id"] in active_branches)
                 for e in records.values()]
+
+    def transition(self,incident_id,action,checkpoint,*,roles,actor,evidence_id,owner=None):
+        """Manual synthetic workflow; evidence references are not independently verified."""
+        if not isinstance(roles,(set,frozenset)) or "reviewer" not in roles:
+            raise PermissionError("reviewer required")
+        if any(not isinstance(v,str) or not v.strip() for v in (actor,evidence_id)):
+            raise ValueError("actor and evidence required")
+        with sqlite3.connect(self.path) as db:
+            records=self._events(self._load(db),checkpoint)
+        if incident_id not in records:
+            raise ValueError("unknown incident")
+        e=records[incident_id]
+        transitions={("open","assign"):"assigned",("assigned","start"):"treating",
+                     ("treating","verify"):"verification",("verification","close"):"closed",
+                     ("verification","retry"):"treating",("closed","reopen"):"open"}
+        state=transitions.get((e["state"],action))
+        if state is None:
+            raise ValueError("invalid transition")
+        if action=="assign":
+            if not isinstance(owner,str) or not owner.strip():
+                raise ValueError("owner required")
+            e["owner"]=owner
+        if action=="close" and actor==e.get("owner"):
+            raise PermissionError("independent reviewer required")
+        if action in ("verify","close","reopen") and evidence_id in (e["evidence_id"],e.get("transition_evidence")):
+            raise ValueError("new evidence required")
+        e.update(state=state,action=action,actor=actor,transition_evidence=evidence_id)
+        return self.append(e,checkpoint)
