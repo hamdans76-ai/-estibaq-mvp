@@ -26,3 +26,27 @@ class LeadTimeTests(unittest.TestCase):
 
 # Include the comparison contract in root unittest discovery.
 from quality_lab.test_lead_time_comparison_contract import TestPairedLeadTimeComparison
+
+
+from quality_lab.competitive_lead_time import replay_snapshots, compare
+
+class ReplaySnapshotTests(unittest.TestCase):
+    def test_synthetic_comparison(self):
+        rows = [("a",30,35,150,4), ("a",40,45,200,10),
+                ("b",45,50,150,4), ("x",20,20,2000,10),
+                ("sparse",25,25,10,3)]
+        r = replay_snapshots(rows,start=0,end=100)
+        self.assertEqual(r["abstentions"],1)
+        self.assertEqual(r["candidate"],[("a",35),("a",45),("b",50)])
+        m = compare([("a",50),("b",65)],r["candidate"],r["baseline"],0,100,20)
+        self.assertEqual(m["candidate"]["early_recall"],1)
+        self.assertEqual(m["baseline"]["early_recall"],.5)
+        self.assertEqual(m["candidate"]["median_lead_seconds"],15)
+        self.assertEqual(m["baseline"]["median_lead_seconds"],5)
+        self.assertFalse(m["superiority_established"])
+    def test_invalid_availability(self):
+        with self.assertRaises(ValueError):
+            replay_snapshots([("a",30,20,100,3)],start=0,end=100)
+    def test_duplicate_snapshot(self):
+        with self.assertRaises(ValueError):
+            replay_snapshots([("a",20,20,100,3),("a",20,21,100,3)],start=0,end=100)
