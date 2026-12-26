@@ -28,6 +28,19 @@ class OnboardingTests(unittest.TestCase):
         self.lab.start()
         self.ingest()
 
+    def test_atomic_branch_import(self):
+        token=self.t(OWNER)
+        rows=(("b2","العليا"),("b3","النرجس"))
+        self.assertEqual(self.a.import_branches(token,TENANT,rows),2)
+        self.assertEqual(self.a.import_branches(token,TENANT,rows),0)
+        with self.assertRaises(ValueError):
+            self.a.import_branches(token,TENANT,(("b4","الروضة"),("b2","اسم مختلف")))
+        self.assertEqual(self.a.import_branches(token,TENANT,(("b4","الروضة"),)),1)
+        with self.assertRaises(ValueError):
+            self.a.import_branches(token,TENANT,(("b5","فرع"),("b5","فرع")))
+        with self.assertRaises(PermissionError):
+            self.a.import_branches(self.t(ANALYST),TENANT,rows)
+
     def test_authenticated_profile_persistence(self):
         self.assertIsNone(self.a.read_profile(self.t(OWNER),TENANT))
         saved=self.a.save_profile(self.t(OWNER),TENANT,"منشأة تجريبية","SA","food",1)
