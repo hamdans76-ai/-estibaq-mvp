@@ -11,3 +11,14 @@ class SignedProfileUITests(unittest.TestCase):
         self.assertTrue(any("نجح الحفظ والاسترجاع بالهوية الموقعة" in x.value for x in app.success))
 
         self.assertTrue(any("تم اختبار حفظ 3 من الفروع المختارة" in x.value for x in app.caption))
+
+    def test_csv_journey(self):
+        app=AppTest.from_file("quality_lab/competitive_ui_preview.py",default_timeout=30).run()
+        app.radio[0].set_value("تهيئة المنشأة").run()
+        app.button(key="signed_csv_test").click().run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any("نجح اختبار الاستيراد والتحليل المختبري" in x.value for x in app.success))
+        metrics={x.label:x.value for x in app.metric}
+        self.assertEqual(metrics["الشكاوى المقبولة"],"5")
+        self.assertEqual(metrics["الشكاوى المكررة المستبعدة"],"5")
+        self.assertGreaterEqual(int(metrics["مرشحات الإنذار للمراجعة"]),1)
