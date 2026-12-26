@@ -144,6 +144,10 @@ def render_onboarding():
                 final=lab.reopen().report(lab.token(VIEWER),TENANT,SERVICE)
                 if final["reviewed"]!=1 or not any(a[0]==aid and a[3]=="reviewed" for a in final["alerts"]):
                     raise RuntimeError("synthetic review persistence mismatch")
+                restored=lab.restore_snapshot()
+                if restored.report(t(VIEWER),TENANT,SERVICE)!=final or restored.source_scope(t(VIEWER),TENANT,SERVICE)!=scope:
+                    raise RuntimeError("snapshot recovery mismatch")
+                st.caption("استعادة نسخة مختبرية مستقلة: تطابق التقرير ونطاق المصدر")
                 st.metric("الإنذارات التي تمت مراجعتها",final["reviewed"])
                 st.caption("الأعداد قبل وبعد الإجراء افتراضية وليست قياس أثر فعلي أو إثبات سببي")
                 st.success("نجح اختبار الاستيراد والتحليل المختبري")
