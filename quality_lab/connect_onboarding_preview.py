@@ -41,3 +41,12 @@ def render_onboarding():
         col.markdown(ring(label,cov[key]/cov["total"],color),unsafe_allow_html=True)
     st.table([{"الحساب":k,"حالة التفويض":v} for k,v in result["permissions"].items()])
     st.info("لا يبدأ الرصد الحقيقي من هذه المحاكاة")
+
+    if st.button("تطبيق نطاق الرصد التجريبي"):
+        from quality_lab.connect_onboarding_scope import build_scope
+        cities=[row(id="r",name="الرياض"),row(id="j",name="جدة")]
+        accounts=[row(id=k,scope="organization",name=k) for k in ("google","instagram","tiktok")]
+        scoped=build_scope(cities,reviewed,accounts,targets,policies,grants,connections,
+                           tenant="demo",roles={"analyst"},as_of=now)
+        st.session_state["connect_lab_scope"]=scoped
+        st.success("تم تطبيق النطاق في جلسة الاختبار فقط")
