@@ -25,6 +25,12 @@ def render_impact():
         incident=store.history(cp,roles={"analyst"},active_accounts={"g1"} if connected else set(),active_branches={"r1"} if branch_active else set())[0]
         a,b,_=scenario(date(2026,12,22),complete=complete and connected and branch_active)
         result=assess_incident(incident,dict(a,**ids),dict(b,**ids),tenant="demo",roles={"analyst"},intervention_day=a["snapshot"].end)
+    from quality_lab.connect_shared_selection import matches_history
+    selected=st.session_state.get("connect_shared_selection")
+    if selected is not None and not matches_history(incident,selected):
+        st.info("لا حادث مطابق للمرشح الحالي في هذا السيناريو")
+        st.caption("الحادث التاريخي محفوظ خارج المرشح")
+        return
     st.write("الحادث: demo-impact-1 | الفرع: r1 | الحساب: g1")
     st.metric("حالة الخطر","مفتوح")
     if not incident["source_active"]:
