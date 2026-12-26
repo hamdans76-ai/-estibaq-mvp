@@ -68,3 +68,18 @@ def compare_exposure(before,after,*,tenant,roles):
                 count_direction=count_direction,rate_direction=rate_direction,
                 volume_direction=_sign(n2,n1),
                 direction_conflict=(count_direction!=rate_direction))
+
+
+def compare_adaptive_evidence(before, after, *, tenant, roles):
+    """Reuse existing authorization, scope and coverage checks.
+    Evidence is exploratory; repeated testing and seasonality unadjusted.
+    """
+    from quality_lab.adaptive_rate_evidence import rate_evidence
+    comparison = compare_exposure(before, after, tenant=tenant, roles=roles)
+    evidence = None
+    if comparison["status"] == "descriptive_review_only":
+        a, b = comparison["before"], comparison["after"]
+        evidence = rate_evidence(a["transactions"], a["complaint_records"],
+                                 b["transactions"], b["complaint_records"])
+    return dict(comparison=comparison, evidence=evidence,
+                auto_alert=False, release_authorized=False)
