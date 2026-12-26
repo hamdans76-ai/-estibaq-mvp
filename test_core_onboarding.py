@@ -28,6 +28,18 @@ class OnboardingTests(unittest.TestCase):
         self.lab.start()
         self.ingest()
 
+    def test_authenticated_profile_persistence(self):
+        self.assertIsNone(self.a.read_profile(self.t(OWNER),TENANT))
+        saved=self.a.save_profile(self.t(OWNER),TENANT,"منشأة تجريبية","SA","food",1)
+        self.assertEqual(self.lab.reopen().read_profile(self.t(OWNER),TENANT),saved)
+        with self.assertRaises(PermissionError):
+            self.a.read_profile(self.t(ANALYST),TENANT)
+        with self.assertRaises(PermissionError):
+            self.a.save_profile(self.t(ANALYST),TENANT,"غير مصرح","SA","food",1)
+        with self.assertRaises(ValueError):
+            self.a.save_profile(self.t(OWNER),TENANT,"منشأة","SA","food",0)
+        self.assertEqual(self.a.read_profile(self.t(OWNER),TENANT),saved)
+
     def test_complete_lifecycle_persisted(self):
         self.active()
         outcome=self.run_review()
