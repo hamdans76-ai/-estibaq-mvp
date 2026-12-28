@@ -1,4 +1,5 @@
 from unittest.mock import patch
+import requests
 from streamlit.testing.v1 import AppTest
 from fb import analyze
 
@@ -17,6 +18,41 @@ def test_boundaries():
 def test_login_screen():
     app = AppTest.from_file("cafe_demo.py").run()
     assert not app.exception and len(app.text_input)==2 and not app.dataframe
+
+
+def submit_signup(status):
+    response = requests.Response()
+    response.status_code = status
+    response._content = b"{}"
+    with patch("fb.requests.request", return_value=response) as request:
+        app = AppTest.from_file("cafe_demo.py")
+        app.query_params["redirect_to"] = "https://example.invalid/"
+        app.run()
+        app.text_input[0].set_value("member@example.invalid")
+        app.text_input[1].set_value("dummy-for-test")
+        next(b for b in app.button if b.label=="إنشاء حساب").click().run()
+        assert not app.exception
+        request.assert_called_once()
+        return app, request.call_args
+
+
+def test_signup_return_to_render():
+    app, call = submit_signup(200)
+    assert call.args == ("POST", "https://hxankhjjxjnmzknekyjm.supabase.co/auth/v1/signup")
+    assert call.kwargs["params"] == {"redirect_to": "https://estibaq-fb.onrender.com/"}
+    assert call.kwargs["allow_redirects"] is False
+    assert call.kwargs["json"] == {"email":"member@example.invalid","password":"dummy-for-test"}
+    assert "تحقق من بريدك" in app.info[0].value and not app.error
+
+
+def test_signup_rate_limit():
+    app, _ = submit_signup(429)
+    assert "انتظر" in app.error[0].value and not app.info
+
+
+def test_signup_other_errors():
+    app, _ = submit_signup(422)
+    assert "تعذر تنفيذ الطلب" in app.error[0].value and not app.info
 
 
 def test_journeys():

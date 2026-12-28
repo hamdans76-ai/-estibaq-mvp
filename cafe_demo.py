@@ -2,7 +2,7 @@ import datetime as dt
 from zoneinfo import ZoneInfo
 import streamlit as st
 import requests
-from fb import api, analyze, history
+from fb import api, analyze, history, sign_up
 
 st.set_page_config(page_title="استباق | المطاعم والمقاهي", layout="wide")
 st.markdown('<style>[data-testid="stAppViewContainer"]{direction:rtl;text-align:right}</style>', unsafe_allow_html=True)
@@ -24,8 +24,14 @@ def login():
     if enter or signup:
         credentials = dict(email=email, password=password)
         if signup:
-            api("/auth/v1/signup", data=credentials)
-            st.info("تحقق من بريدك لتأكيد الحساب ثم سجّل الدخول.")
+            try:
+                sign_up(credentials)
+            except requests.HTTPError as exc:
+                if exc.response.status_code != 429:
+                    raise
+                st.error("بلغت الخدمة حدّ محاولات التسجيل أو إرسال البريد. انتظر قبل إعادة المحاولة.")
+            else:
+                st.info("تحقق من بريدك وافتح أحدث رابط تأكيد، ثم سجّل الدخول عند العودة إلى استباق.")
         else:
             session = api("/auth/v1/token", data=credentials, grant_type="password")
             state.token = session["access_token"]

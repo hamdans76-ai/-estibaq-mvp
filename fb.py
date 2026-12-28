@@ -3,6 +3,7 @@ import requests
 from quality_lab.adaptive_rate_evidence import rate_evidence
 
 URL = "https://hxankhjjxjnmzknekyjm.supabase.co"
+SIGNUP_RETURN_URL = "https://estibaq-fb.onrender.com/"
 KEY = "sb_publishable_pjzHZIUPMikkLvwGCZezxA_fnCV2rDW"  # Supabase public publishable key
 
 
@@ -15,6 +16,12 @@ def api(path, token=None, data=None, method=None, **params):
                                 params=params, timeout=12, allow_redirects=False)
     response.raise_for_status()
     return response.json() if response.content else None
+
+
+def sign_up(credentials):
+    # Supabase also checks this URL against the pilot's Auth configuration.
+    # Do not derive it from browser parameters or request headers.
+    return api("/auth/v1/signup", data=credentials, redirect_to=SIGNUP_RETURN_URL)
 
 
 def history(table, token, org):
