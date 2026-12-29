@@ -13,9 +13,14 @@ class PortalTests(unittest.TestCase):
       observed.append((path,method,data))
       if path.startswith('/auth/v1/signup?') or path.startswith('/auth/v1/recover?') or path.startswith('/auth/v1/logout?'): return {}
       if path=='/auth/v1/user' and method=='PUT': return {'id':A}
-      if path=='/auth/v1/user': return {'id':A if role=='admin' else B,'email_confirmed_at':'confirmed'}
-      if path.startswith('/rest/v1/estibaq_portal_admins'): return [{'user_id':A}] if role=='admin' else []
-      if path.startswith('/rest/v1/estibaq_portal_invites'): return [{'user_id':B}] if role=='owner' else []
+      if path=='/auth/v1/user': return {'id':A if role in ('admin','full') else B,'email_confirmed_at':'confirmed','email':'owner@example.com' if role in ('admin','full') else 'member@example.com'}
+      if path.startswith('/rest/v1/estibaq_portal_admins'): return [{'user_id':A}] if role in ('admin','full') else []
+      if path.startswith('/rest/v1/rpc/estibaq_portal_invite_check'): return data=={'p_email':'member@example.com','p_code':B}
+      if path.startswith('/rest/v1/estibaq_portal_slots'):
+        if method in ('POST','PATCH'): return [dict(data,seat=data.get('seat',1))]
+        if role=='owner': return [{'seat':1,'claimed_by':B,'email':'member@example.com','draft':None}]
+        if role=='full': return [{'seat':i,'email':f'member{i}@example.com'} for i in range(1,31)]
+        return []
       if path.startswith('/rest/v1/estibaq_portal_applications'): return [{'status':'pending'}] if method=='POST' else []
       raise AssertionError(path)
     out=[]
@@ -33,7 +38,7 @@ class PortalTests(unittest.TestCase):
   def test_owner_scoped(self):
     code,body,calls=self.call('/api/business','owner')
     self.assertEqual(code,200)
-    self.assertIn('owner_id=eq.'+B,calls[-1][0])
+    self.assertTrue(any('owner_id=eq.'+B in c[0] for c in calls))
     self.assertEqual(body['applications'],[])
   def test_admin_only_review(self):
     self.assertEqual(self.call('/api/platform/review','owner','PATCH',{'id':A,'status':'approved'})[0],403)
@@ -77,6 +82,30 @@ class PortalTests(unittest.TestCase):
     self.assertEqual(calls[-1][0],'/auth/v1/logout?scope=global')
     self.assertEqual(self.call('/api/reset-password',method='POST',payload={'access_token':'bad','password':'x'*12})[0],400)
     self.assertEqual(self.call('/api/reset-password',method='POST',payload={'access_token':token,'password':'short'})[0],400)
+  def test_invitation_signup(self):
+    code,_,calls=self.call('/api/signup',method='POST',payload={'email':'member@example.com','password':'a'*12,'invite_code':B})
+    self.assertEqual(code,200)
+    self.assertEqual(calls[0][0],'/rest/v1/rpc/estibaq_portal_invite_check')
+    self.assertEqual(calls[1][2],{'email':'member@example.com','password':'a'*12})
+    self.assertEqual(self.call('/api/signup',method='POST',payload={'email':'somebody@example.com','password':'a'*12,'invite_code':B})[0],403)
+  def test_slot_permissions_and_limit(self):
+    payload={'email':'member@example.com','mode':'invite','draft':None}
+    self.assertEqual(self.call('/api/platform/slots','owner','POST',payload)[0],403)
+    self.assertEqual(self.call('/api/platform/slots',None)[0],401)
+    code,body,calls=self.call('/api/platform/slots','admin','POST',payload)
+    self.assertEqual(code,201)
+    self.assertEqual(calls[-1][2]['seat'],1)
+    self.assertEqual(self.call('/api/platform/slots','full','POST',payload)[0],409)
+    self.assertEqual(self.call('/api/platform/slots','admin')[1]['limit'],30)
+    self.assertEqual(self.call('/api/platform/slots','admin','PATCH',{'seat':31,'enabled':False})[0],400)
+    self.assertEqual(self.call('/api/platform/slots','owner','PATCH',{'seat':1,'enabled':False})[0],403)
+  def test_direct_draft(self):
+    payload={'email':'member@example.com','mode':'direct','draft':{'business_name':'Unit test','activity':'restaurant','city':'Test','declared_count':1,'branches':[{'name':'Unit','city':'Test'}]}}
+    code,body,calls=self.call('/api/platform/slots','admin','POST',payload)
+    self.assertEqual(code,201)
+    self.assertEqual(calls[-1][2]['draft']['declared_count'],1)
+    payload['draft']['branches']=[]
+    self.assertEqual(self.call('/api/platform/slots','admin','POST',payload)[0],400)
   def test_missing_configuration(self):
     with patch.dict(app.os.environ,{},clear=True):
       with self.assertRaises(app.Denied) as e: app.config()
