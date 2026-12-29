@@ -11,7 +11,8 @@ class PortalTests(unittest.TestCase):
     observed=[]
     def remote(path,token=None,method='GET',data=None):
       observed.append((path,method,data))
-      if path.startswith('/auth/v1/signup?'): return {}
+      if path.startswith('/auth/v1/signup?') or path.startswith('/auth/v1/recover?') or path.startswith('/auth/v1/logout?'): return {}
+      if path=='/auth/v1/user' and method=='PUT': return {'id':A}
       if path=='/auth/v1/user': return {'id':A if role=='admin' else B,'email_confirmed_at':'confirmed'}
       if path.startswith('/rest/v1/estibaq_portal_admins'): return [{'user_id':A}] if role=='admin' else []
       if path.startswith('/rest/v1/estibaq_portal_invites'): return [{'user_id':B}] if role=='owner' else []
@@ -62,6 +63,20 @@ class PortalTests(unittest.TestCase):
       code,_,calls=self.call('/api/signup',None,'POST',{'email':'other@example.com','password':'a'*12})
       self.assertEqual(code,403)
       self.assertEqual(calls,[])
+  def test_recovery_request(self):
+    code,_,calls=self.call('/api/recover',method='POST',payload={'email':'owner@example.com'})
+    self.assertEqual(code,200)
+    self.assertEqual(calls,[('/auth/v1/recover?redirect_to=https%3A%2F%2Flab.example.com','POST',{'email':'owner@example.com'})])
+    self.assertEqual(self.call('/api/recover',method='POST',payload={'email':'bad'})[0],400)
+    self.assertEqual(self.call('/api/recover',method='POST',payload={'email':'owner@example.com'},origin='https://other.example.com')[0],403)
+  def test_recovery_password(self):
+    token='a'*20+'.'+'b'*20+'.'+'c'*20
+    code,_,calls=self.call('/api/reset-password',method='POST',payload={'access_token':token,'password':'x'*12})
+    self.assertEqual(code,200)
+    self.assertEqual(calls[1],('/auth/v1/user','PUT',{'password':'x'*12}))
+    self.assertEqual(calls[-1][0],'/auth/v1/logout?scope=global')
+    self.assertEqual(self.call('/api/reset-password',method='POST',payload={'access_token':'bad','password':'x'*12})[0],400)
+    self.assertEqual(self.call('/api/reset-password',method='POST',payload={'access_token':token,'password':'short'})[0],400)
   def test_missing_configuration(self):
     with patch.dict(app.os.environ,{},clear=True):
       with self.assertRaises(app.Denied) as e: app.config()
