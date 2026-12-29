@@ -13,6 +13,7 @@ class PortalTests(unittest.TestCase):
       observed.append((path,method,data))
       if path=='/auth/v1/user': return {'id':A if role=='admin' else B,'email_confirmed_at':'confirmed'}
       if path.startswith('/rest/v1/estibaq_portal_admins'): return [{'user_id':A}] if role=='admin' else []
+      if path.startswith('/rest/v1/estibaq_portal_invites'): return [{'user_id':B}] if role=='owner' else []
       if path.startswith('/rest/v1/estibaq_portal_applications'): return [{'status':'pending'}] if method=='POST' else []
       raise AssertionError(path)
     out=[]
@@ -48,6 +49,9 @@ class PortalTests(unittest.TestCase):
     self.assertEqual(calls[-1][2]['owner_id'],B)
     self.assertEqual(self.call('/api/business','owner','POST',dict(x,owner_id=A))[0],400)
     self.assertEqual(self.call('/api/business','owner','POST',dict(x,status='approved'))[0],400)
+  def test_uninvited_denied(self):
+    self.assertEqual(self.call('/api/me','uninvited')[0],403)
+    self.assertEqual(self.call('/api/business','uninvited')[0],403)
   def test_missing_configuration(self):
     with patch.dict(app.os.environ,{},clear=True):
       with self.assertRaises(app.Denied) as e: app.config()
