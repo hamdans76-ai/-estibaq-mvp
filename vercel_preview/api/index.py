@@ -1,7 +1,7 @@
 """Empty, isolated onboarding portal. Supply a separately approved Supabase project.
 No service key, seed records, production database or AI calls are built in.
 """
-import json, os, re
+import json, os, re, secrets, hashlib, base64
 from http.cookies import SimpleCookie
 from io import BytesIO
 from pathlib import Path
@@ -11,6 +11,7 @@ from urllib.error import HTTPError, URLError
 
 ROOT=Path(__file__).resolve().parent
 COOKIE="estibaq_session"
+PKCE_COOKIE="estibaq_google_pkce"
 ID=re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 class Denied(Exception):
     def __init__(self,status,message): self.status,self.message=status,message
@@ -105,6 +106,33 @@ def api(env):
     if method!="GET":
         _,_,origin=config()
         if env.get("HTTP_ORIGIN")!=origin or env.get("HTTP_X_ESTIBAQ_REQUEST")!="1": raise Denied(403,"مصدر الطلب غير مسموح.")
+    if path=="/api/google/start" and method=="POST":
+        x=body(env)
+        if x: raise Denied(400,"طلب غير صالح.")
+        base,_,origin=config()
+        verifier=secrets.token_urlsafe(48)
+        challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        url=base+"/auth/v1/authorize?"+urlencode({"provider":"google","redirect_to":origin+"/","code_challenge":challenge,"code_challenge_method":"s256","prompt":"select_account"})
+        return 200,{"url":url},[("Set-Cookie",PKCE_COOKIE+"="+verifier+"; Path=/api/google; HttpOnly; Secure; SameSite=Lax; Max-Age=600")]
+    if path=="/api/google/finish" and method=="POST":
+        x=body(env)
+        try:
+            jar=SimpleCookie();jar.load(env.get("HTTP_COOKIE",""));verifier=jar[PKCE_COOKIE].value
+            if not re.fullmatch(r"[A-Za-z0-9_-]{43,128}",verifier): raise ValueError()
+        except (KeyError,ValueError): raise Denied(401,"انتهت جلسة الدخول عبر Google. ابدأ من جديد.") from None
+        if set(x)!={"code"} or not isinstance(x["code"],str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,256}",x["code"]): raise Denied(400,"رمز الدخول غير صالح.")
+        result=remote("/auth/v1/token?grant_type=pkce",method="POST",data={"auth_code":x["code"],"code_verifier":verifier})
+        token=result.get("access_token","") if isinstance(result,dict) else ""
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{20,8192}",token): raise Denied(401,"تعذر الدخول عبر Google.")
+        user=remote("/auth/v1/user",token)
+        if not isinstance(user,dict) or not user.get("email_confirmed_at") or not ID.fullmatch(str(user.get("id",""))): raise Denied(401,"تعذر التحقق من البريد.")
+        email=str(user.get("email","")).strip().casefold()
+        google=[i for i in (user.get("identities") or []) if i.get("provider")=="google" and str((i.get("identity_data") or {}).get("email","")).casefold()==email and (i.get("identity_data") or {}).get("email_verified") is True]
+        if not google: raise Denied(403,"اختر حساب Google ببريد مؤكد.")
+        # Never grant admin by email alone: only the existing DB role. The
+        # owner-created, enabled email slot is required for every member.
+        identity({"HTTP_COOKIE":COOKIE+"="+token})
+        return 200,{"message":"تم تسجيل الدخول عبر Google."},[("Set-Cookie",COOKIE+"="+token+"; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=900"),("Set-Cookie",PKCE_COOKIE+"=; Path=/api/google; HttpOnly; Secure; SameSite=Lax; Max-Age=0")]
     if path=="/api/recover" and method=="POST":
         x=body(env)
         if set(x)!={"email"} or not nonempty(x.get("email"),254) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",x["email"]):
