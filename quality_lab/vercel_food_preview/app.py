@@ -97,8 +97,11 @@ def api(env):
         x=body(env)
         if set(x)!={"email","password"} or not nonempty(x.get("email"),254) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",x["email"]) or type(x["password"]) is not str or not 12<=len(x["password"])<=128: raise Denied(400,"أدخل بريدًا صحيحًا وكلمة مرور من 12 حرفًا فأكثر.")
         if path=="/api/signup":
-            if os.getenv("ESTIBAQ_PILOT_REGISTRATION_ENABLED")!="true": raise Denied(403,"التسجيل العام مغلق. تواصل مع مالك المنصة للدعوة.")
-            remote("/auth/v1/signup",method="POST",data=x)
+            owner=os.getenv("ESTIBAQ_OWNER_BOOTSTRAP_EMAIL","").strip().casefold()
+            if os.getenv("ESTIBAQ_PILOT_REGISTRATION_ENABLED")!="true" and (not owner or x["email"].strip().casefold()!=owner):
+                raise Denied(403,"التسجيل العام مغلق. تواصل مع مالك المنصة للدعوة.")
+            _,_,origin=config()
+            remote("/auth/v1/signup?"+urlencode({"redirect_to":origin}),method="POST",data=x)
             return 200,{"message":"إذا أمكن التسجيل، تحقق من رسالة تأكيد البريد ثم سجل الدخول."},[]
         result=remote("/auth/v1/token?grant_type=password",method="POST",data=x)
         token=result.get("access_token","") if isinstance(result,dict) else ""

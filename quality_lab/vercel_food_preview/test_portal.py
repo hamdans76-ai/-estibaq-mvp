@@ -11,6 +11,7 @@ class PortalTests(unittest.TestCase):
     observed=[]
     def remote(path,token=None,method='GET',data=None):
       observed.append((path,method,data))
+      if path.startswith('/auth/v1/signup?'): return {}
       if path=='/auth/v1/user': return {'id':A if role=='admin' else B,'email_confirmed_at':'confirmed'}
       if path.startswith('/rest/v1/estibaq_portal_admins'): return [{'user_id':A}] if role=='admin' else []
       if path.startswith('/rest/v1/estibaq_portal_invites'): return [{'user_id':B}] if role=='owner' else []
@@ -52,6 +53,15 @@ class PortalTests(unittest.TestCase):
   def test_uninvited_denied(self):
     self.assertEqual(self.call('/api/me','uninvited')[0],403)
     self.assertEqual(self.call('/api/business','uninvited')[0],403)
+  def test_owner_bootstrap_signup(self):
+    with patch.dict(app.os.environ,{'ESTIBAQ_PILOT_REGISTRATION_ENABLED':'false','ESTIBAQ_OWNER_BOOTSTRAP_EMAIL':'owner@example.com'}):
+      code,_,calls=self.call('/api/signup',None,'POST',{'email':'owner@example.com','password':'a'*12})
+      self.assertEqual(code,200)
+      self.assertEqual(calls[0][0],'/auth/v1/signup?redirect_to=https%3A%2F%2Flab.example.com')
+      self.assertEqual(len(calls),1)
+      code,_,calls=self.call('/api/signup',None,'POST',{'email':'other@example.com','password':'a'*12})
+      self.assertEqual(code,403)
+      self.assertEqual(calls,[])
   def test_missing_configuration(self):
     with patch.dict(app.os.environ,{},clear=True):
       with self.assertRaises(app.Denied) as e: app.config()
