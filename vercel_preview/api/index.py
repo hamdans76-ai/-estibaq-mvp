@@ -42,6 +42,7 @@ def remote(path,token=None,method="GET",data=None):
             if len(raw)>1_000_000: raise Denied(502,"تعذرت قراءة النتيجة.")
             return json.loads(raw) if raw else None
     except HTTPError as e:
+        if e.code==429: raise Denied(429,"تجاوزت حد المحاولات. انتظر قبل إعادة الطلب.") from None
         raise Denied(401 if e.code==401 else 403 if e.code==403 else 409 if e.code==409 else 502,"تعذر تنفيذ العملية. تحقق من البيانات والصلاحية.") from None
     except (URLError, TimeoutError, ValueError):
         raise Denied(503,"خدمة التسجيل غير متاحة حاليًا.") from None
@@ -93,6 +94,25 @@ def api(env):
     if method!="GET":
         _,_,origin=config()
         if env.get("HTTP_ORIGIN")!=origin or env.get("HTTP_X_ESTIBAQ_REQUEST")!="1": raise Denied(403,"مصدر الطلب غير مسموح.")
+    if path=="/api/recover" and method=="POST":
+        x=body(env)
+        if set(x)!={"email"} or not nonempty(x.get("email"),254) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",x["email"]):
+            raise Denied(400,"أدخل بريدًا إلكترونيًا صحيحًا.")
+        _,_,origin=config()
+        remote("/auth/v1/recover?"+urlencode({"redirect_to":origin}),method="POST",data={"email":x["email"].strip()})
+        return 200,{"message":"إذا كان الحساب موجودًا، ستصلك رسالة تعيين كلمة المرور. افتح أحدث رسالة فقط."},[]
+    if path=="/api/reset-password" and method=="POST":
+        x=body(env)
+        if set(x)!={"access_token","password"} or type(x["access_token"]) is not str or not re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+",x["access_token"]) or not 40<=len(x["access_token"])<=8192 or type(x["password"]) is not str or not 12<=len(x["password"])<=128:
+            raise Denied(400,"رابط الاستعادة أو كلمة المرور غير صالحين.")
+        token=x["access_token"]
+        user=remote("/auth/v1/user",token)
+        if not isinstance(user,dict) or not user.get("email_confirmed_at") or not ID.fullmatch(str(user.get("id",""))):
+            raise Denied(401,"رابط الاستعادة غير صالح أو انتهت صلاحيته.")
+        remote("/auth/v1/user",token,"PUT",{"password":x["password"]})
+        try: remote("/auth/v1/logout?scope=global",token,method="POST")
+        except Denied: pass
+        return 200,{"message":"تم تعيين كلمة المرور. سجل الدخول الآن."},[("Set-Cookie",COOKIE+"=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0")]
     if path in ("/api/signup","/api/login") and method=="POST":
         x=body(env)
         if set(x)!={"email","password"} or not nonempty(x.get("email"),254) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",x["email"]) or type(x["password"]) is not str or not 12<=len(x["password"])<=128: raise Denied(400,"أدخل بريدًا صحيحًا وكلمة مرور من 12 حرفًا فأكثر.")
