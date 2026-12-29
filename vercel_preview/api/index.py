@@ -61,9 +61,20 @@ def identity(env):
     uid=user["id"]
     admin=remote("/rest/v1/estibaq_portal_admins?"+urlencode({"select":"user_id","user_id":"eq."+uid}),token)
     if not admin:
-        invited=remote("/rest/v1/estibaq_portal_invites?"+urlencode({"select":"user_id","user_id":"eq."+uid,"enabled":"eq.true"}),token)
-        if not invited: raise Denied(403,"حسابك غير مدعو إلى التجربة المغلقة.")
+        email=str(user.get("email","")).strip().casefold()
+        slots=member_slots(token,email)
+        if len(slots)!=1: raise Denied(403,"حسابك غير مدعو أو تم إيقافه.")
+        s=slots[0]
+        if s.get("claimed_by") is None:
+            remote("/rest/v1/estibaq_portal_slots?"+urlencode({"seat":"eq."+str(s["seat"]),"claimed_by":"is.null"}),token,"PATCH",{"claimed_by":uid})
+            slots=member_slots(token,email)
+        if len(slots)!=1 or slots[0].get("claimed_by")!=uid: raise Denied(403,"تعذر ربط الدعوة بحسابك.")
     return token,uid,bool(admin)
+
+SLOT_FIELDS="seat,email,invite_code,claimed_by,enabled,mode,draft,created_at"
+def member_slots(token,email):
+    if not email or len(email)>254: return []
+    return remote("/rest/v1/estibaq_portal_slots?"+urlencode({"select":SLOT_FIELDS,"email":"eq."+email,"enabled":"eq.true"}),token) or []
 
 def body(env):
     try:
@@ -79,7 +90,7 @@ def nonempty(value,maxlen):
     return type(value) is str and 0<len(value.strip())<=maxlen
 
 def submission(x):
-    if set(x)!={"business_name","activity","city","declared_count","branches"}: raise Denied(400,"حقول التسجيل غير صالحة.")
+    if type(x) is not dict or set(x)!={"business_name","activity","city","declared_count","branches"}: raise Denied(400,"حقول التسجيل غير صالحة.")
     if not nonempty(x["business_name"],150) or x["activity"] not in ("restaurant","cafe","restaurant_cafe") or not nonempty(x["city"],100):
         raise Denied(400,"أكمل اسم المنشأة والنشاط والمدينة.")
     n=x["declared_count"]; branches=x["branches"]
@@ -115,15 +126,20 @@ def api(env):
         return 200,{"message":"تم تعيين كلمة المرور. سجل الدخول الآن."},[("Set-Cookie",COOKIE+"=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0")]
     if path in ("/api/signup","/api/login") and method=="POST":
         x=body(env)
-        if set(x)!={"email","password"} or not nonempty(x.get("email"),254) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",x["email"]) or type(x["password"]) is not str or not 12<=len(x["password"])<=128: raise Denied(400,"أدخل بريدًا صحيحًا وكلمة مرور من 12 حرفًا فأكثر.")
-        if path=="/api/signup":
+        signup=path=="/api/signup"
+        if set(x) not in ({"email","password"},{"email","password","invite_code"}) or (not signup and set(x)!={"email","password"}) or not nonempty(x.get("email"),254) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",x["email"]) or type(x["password"]) is not str or not 12<=len(x["password"])<=128: raise Denied(400,"أدخل بريدًا صحيحًا وكلمة مرور من 12 حرفًا فأكثر.")
+        data={"email":x["email"].strip().casefold(),"password":x["password"]}
+        if signup:
             owner=os.getenv("ESTIBAQ_OWNER_BOOTSTRAP_EMAIL","").strip().casefold()
-            if os.getenv("ESTIBAQ_PILOT_REGISTRATION_ENABLED")!="true" and (not owner or x["email"].strip().casefold()!=owner):
-                raise Denied(403,"التسجيل العام مغلق. تواصل مع مالك المنصة للدعوة.")
+            if data["email"]!=owner or not owner:
+                code=x.get("invite_code","")
+                if not isinstance(code,str) or not ID.fullmatch(code): raise Denied(403,"أدخل رمز الدعوة من مالك استباق.")
+                allowed=remote("/rest/v1/rpc/estibaq_portal_invite_check",method="POST",data={"p_email":data["email"],"p_code":code})
+                if allowed is not True: raise Denied(403,"الدعوة غير صالحة لهذا البريد أو تم إيقافها.")
             _,_,origin=config()
-            remote("/auth/v1/signup?"+urlencode({"redirect_to":origin}),method="POST",data=x)
-            return 200,{"message":"إذا أمكن التسجيل، تحقق من رسالة تأكيد البريد ثم سجل الدخول."},[]
-        result=remote("/auth/v1/token?grant_type=password",method="POST",data=x)
+            remote("/auth/v1/signup?"+urlencode({"redirect_to":origin}),method="POST",data=data)
+            return 200,{"message":"تحقق من رسالة تأكيد البريد ثم سجل الدخول."},[]
+        result=remote("/auth/v1/token?grant_type=password",method="POST",data=data)
         token=result.get("access_token","") if isinstance(result,dict) else ""
         if not re.fullmatch(r"[A-Za-z0-9_.-]{20,8192}",token): raise Denied(401,"تعذر الدخول.")
         user=remote("/auth/v1/user",token)
@@ -135,12 +151,39 @@ def api(env):
         return 200,{"message":"تم الخروج."},[("Set-Cookie",COOKIE+"=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0")]
     token,uid,admin=identity(env)
     if path=="/api/me" and method=="GET": return 200,{"role":"platform_owner" if admin else "business_owner"},[]
+    if path=="/api/platform/slots":
+        if not admin: raise Denied(403,"هذه الصلاحية لمالك استباق فقط.")
+        base="/rest/v1/estibaq_portal_slots?"
+        if method=="GET":
+            rows=remote(base+urlencode({"select":SLOT_FIELDS,"order":"seat.asc"}),token) or []
+            return 200,{"slots":rows,"limit":30},[]
+        if method=="POST":
+            x=body(env)
+            if set(x)!={"email","mode","draft"} or x["mode"] not in ("invite","direct") or not nonempty(x.get("email"),254) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",x["email"].strip()):
+                raise Denied(400,"أدخل بريد صاحب المنشأة وطريقة الإضافة.")
+            email=x["email"].strip().casefold()
+            if email==os.getenv("ESTIBAQ_OWNER_BOOTSTRAP_EMAIL","").strip().casefold(): raise Denied(400,"لا تستخدم بريد مالك المنصة.")
+            draft=submission(x["draft"]) if x["mode"]=="direct" else None
+            if x["mode"]=="invite" and x["draft"] is not None: raise Denied(400,"بيانات غير صالحة.")
+            rows=remote(base+urlencode({"select":"seat,email"}),token) or []
+            if any(s["email"]==email for s in rows): raise Denied(409,"هذا البريد لديه دعوة أو منشأة مسجلة.")
+            seat=next((n for n in range(1,31) if n not in {s["seat"] for s in rows}),None)
+            if seat is None: raise Denied(409,"اكتملت المقاعد الثلاثون.")
+            result=remote(base+urlencode({"select":SLOT_FIELDS}),token,"POST",{"seat":seat,"email":email,"mode":x["mode"],"draft":draft})
+            return 201,{"slots":result},[]
+        if method=="PATCH":
+            x=body(env)
+            if set(x)!={"seat","enabled"} or type(x["seat"]) is not int or not 1<=x["seat"]<=30 or type(x["enabled"]) is not bool: raise Denied(400,"بيانات الصلاحية غير صالحة.")
+            result=remote(base+urlencode({"select":SLOT_FIELDS,"seat":"eq."+str(x["seat"])}),token,"PATCH",{"enabled":x["enabled"]})
+            if not result: raise Denied(404,"الدعوة غير موجودة.")
+            return 200,{"slots":result},[]
     prefix="/rest/v1/estibaq_portal_applications?"
     cols="id,business_name,activity,city,declared_count,branches,status,created_at"
     if path=="/api/business" and method=="GET":
         if admin: raise Denied(403,"هذه بوابة المنشأة فقط.")
         rows=remote(prefix+urlencode({"select":cols,"owner_id":"eq."+uid}),token)
-        return 200,{"applications":rows},[]
+        slot=remote("/rest/v1/estibaq_portal_slots?"+urlencode({"select":"draft","claimed_by":"eq."+uid,"enabled":"eq.true"}),token) or []
+        return 200,{"applications":rows,"draft":slot[0].get("draft") if slot and not rows else None},[]
     if path=="/api/business" and method=="POST":
         if admin: raise Denied(403,"هذه بوابة المنشأة فقط.")
         values=submission(body(env)); values["owner_id"]=uid
