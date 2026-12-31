@@ -180,3 +180,61 @@ class FieldTests(TestCase):
             for op in ["review","complete"]:
                 self.assertEqual(call("/api/field/"+op,"POST",{"observation_id":str(uuid4())})[0],404)
             self.assertTrue(all(url.startswith("/rest/v1/estibaq_") for url,_,_ in calls))
+
+    def test_branch_login_without_custom_preview_settings(self):
+        env = {"VERCEL_ENV": "preview", "VERCEL_GIT_COMMIT_REF": portal.PILOT_BRANCH}
+        origin = "https://" + portal.PILOT_HOST
+        uid = str(uuid4())
+        token = "x" * 40
+        def auth(path, current=None, method="GET", data=None):
+            if path == "/auth/v1/token?grant_type=password":
+                self.assertEqual(method, "POST")
+                return {"access_token": token}
+            self.assertEqual(current, token)
+            if path == "/auth/v1/user":
+                return {"id": uid, "email_confirmed_at": "verified"}
+            if path.startswith("/rest/v1/estibaq_portal_admins?"):
+                self.assertIn("user_id=eq." + uid, path)
+                return [{"user_id": uid}]
+            self.fail("unrelated request")
+        with patch.dict(os.environ, env, clear=True), patch.object(portal, "remote", auth):
+            base, public, callback = portal.config()
+            self.assertEqual(base, "https://hxankhjjxjnmzknekyjm.supabase.co")
+            self.assertTrue(public.startswith("sb_publishable_"))
+            self.assertEqual(callback, origin)
+            status, _, headers = call("/api/login", "POST", {"email":"test@example.invalid",
+                "password":"synthetic-password"}, cookie=False, origin=origin)
+            self.assertEqual(status, 200)
+            self.assertIn("HttpOnly", headers["Set-Cookie"])
+            cookie = headers["Set-Cookie"].split(";", 1)[0]
+            status, user, _ = portal.api({"PATH_INFO":"/api/me","REQUEST_METHOD":"GET","HTTP_COOKIE":cookie})
+            self.assertEqual((status, user["role"]), (200, "platform_owner"))
+            self.assertEqual(call("/api/login", "POST", {}, origin="https://other.invalid")[0], 403)
+
+    def test_preview_metadata_cannot_enable_other_deployments(self):
+        for meta in (
+            {"VERCEL_ENV":"preview", "VERCEL_GIT_COMMIT_REF":"main", "VERCEL_BRANCH_URL":portal.PILOT_HOST},
+            {"VERCEL_ENV":"production", "VERCEL_GIT_COMMIT_REF":portal.PILOT_BRANCH},
+            {"VERCEL_ENV":"preview", "VERCEL_BRANCH_URL":"other.vercel.app"},
+            {"VERCEL_ENV":"preview", "VERCEL_GIT_COMMIT_REF":"feature/estibaq-vercel-lab"},
+            {"HTTP_HOST":portal.PILOT_HOST,"HTTP_ORIGIN":"https://"+portal.PILOT_HOST},
+        ):
+            with self.subTest(deploy=meta), patch.dict(os.environ, meta, clear=True):
+                with self.assertRaises(portal.Denied) as err:
+                    portal.config()
+                self.assertEqual(err.exception.status, 503)
+
+    def test_preview_never_inherits_different_database_or_origin(self):
+        env = {"VERCEL_ENV":"preview", "VERCEL_BRANCH_URL":portal.PILOT_HOST,
+               "ESTIBAQ_SUPABASE_URL":"https://different.supabase.co",
+               "ESTIBAQ_SUPABASE_PUBLISHABLE_KEY":"invalid",
+               "ESTIBAQ_APP_ORIGIN":"https://another.invalid"}
+        with patch.dict(os.environ,env,clear=True):
+            base, key, origin = portal.config()
+            self.assertEqual(base,portal.PILOT_BASE)
+            self.assertTrue(key.startswith("sb_publishable_"))
+            self.assertEqual(origin,"https://"+portal.PILOT_HOST)
+            self.assertEqual(call("/api/google/start","POST",{},origin=env["ESTIBAQ_APP_ORIGIN"])[0],403)
+            status, data, _ = call("/api/google/start","POST",{},origin=origin)
+            self.assertEqual(status,200)
+            self.assertEqual(parse_qs(urlsplit(data["url"]).query)["redirect_to"],[origin+"/"])

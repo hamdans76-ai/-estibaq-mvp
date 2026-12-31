@@ -18,13 +18,34 @@ class Denied(Exception):
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
 
+# Public client configuration shared with fb.py at ef8cd35. This key identifies
+# the pilot application only. Supabase Auth, the user's JWT and RLS enforce access.
+PILOT_BASE = "https://hxankhjjxjnmzknekyjm.supabase.co"
+PILOT_BRANCH = "feature/estibaq-fb-field-pilot"
+PILOT_HOST = "estibaq-mvp-git-feature-estibaq-fb-field-pilot-estibak.vercel.app"
+PILOT_PUBLIC_KEY = "sb_publishable_pjzHZIUPMikkLvwGCZezxA_fnCV2rDW"
+
+
+def field_preview():
+    # Vercel system metadata only. Request headers cannot enable the pilot.
+    ref = os.getenv("VERCEL_GIT_COMMIT_REF")
+    alias = os.getenv("VERCEL_BRANCH_URL")
+    return os.getenv("VERCEL_ENV") == "preview" and (
+        ref == PILOT_BRANCH or (not ref and alias == PILOT_HOST)
+    )
+
+
 def config():
+    if field_preview():
+        # Keep the target, public key and callback together, even if this preview
+        # inherited incomplete settings from another branch of the same project.
+        return PILOT_BASE, PILOT_PUBLIC_KEY, "https://" + PILOT_HOST
     base=os.getenv("ESTIBAQ_SUPABASE_URL","").rstrip("/")
     key=os.getenv("ESTIBAQ_SUPABASE_PUBLISHABLE_KEY","")
     origin=os.getenv("ESTIBAQ_APP_ORIGIN","").rstrip("/")
     try:
         site=urlsplit(origin)
-        if base != "https://hxankhjjxjnmzknekyjm.supabase.co": raise ValueError()
+        if base != PILOT_BASE: raise ValueError()
         if not key.startswith("sb_publishable_") or not 20<=len(key)<=512: raise ValueError()
         if site.scheme!="https" or not site.hostname or site.username or site.password or site.path or site.query or site.fragment: raise ValueError()
     except ValueError: raise Denied(503,"لم يتم إعداد بيئة التسجيل المعزولة بعد.")
@@ -111,8 +132,7 @@ def api(env):
         # Only trust the stable branch alias supplied by Vercel itself. Do not
         # build auth callbacks from Host, forwarded headers or request bodies.
         branch=os.getenv("VERCEL_BRANCH_URL","")
-        if (os.getenv("VERCEL_ENV")=="preview" and
-            os.getenv("VERCEL_GIT_COMMIT_REF")=="feature/estibaq-fb-field-pilot" and
+        if (field_preview() and
             re.fullmatch(r"[a-z0-9-]+\.vercel\.app",branch)):
             origins.add("https://"+branch)
         origin=env.get("HTTP_ORIGIN")
