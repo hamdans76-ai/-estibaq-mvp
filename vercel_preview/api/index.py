@@ -22,6 +22,7 @@ class NoRedirect(HTTPRedirectHandler):
 # the pilot application only. Supabase Auth, the user's JWT and RLS enforce access.
 PILOT_BASE = "https://hxankhjjxjnmzknekyjm.supabase.co"
 PILOT_BRANCH = "feature/estibaq-fb-field-pilot"
+RELEASE_BRANCH = "release/estibaq-fb"
 PILOT_HOST = "estibaq-mvp-git-feature-estibaq-fb-field-pilot-estibak.vercel.app"
 PILOT_PUBLIC_KEY = "sb_publishable_pjzHZIUPMikkLvwGCZezxA_fnCV2rDW"
 
@@ -35,7 +36,33 @@ def field_preview():
     )
 
 
+def release_origin():
+    """Vercel deployment channel and database target are independent."""
+    channel = os.getenv("VERCEL_ENV")
+    ref = os.getenv("VERCEL_GIT_COMMIT_REF")
+    if ref != RELEASE_BRANCH:
+        if channel == "production":
+            raise Denied(503, "فرع التشغيل غير معتمد.")
+        return None
+    # Never accept Host, forwarded headers, or a development callback as a
+    # replacement for the domain selected by Vercel for this deployment.
+    variable = {"preview": "VERCEL_BRANCH_URL",
+                "production": "VERCEL_PROJECT_PRODUCTION_URL"}.get(channel)
+    host = os.getenv(variable, "").lower() if variable else ""
+    label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    if (len(host) > 253 or not re.fullmatch(rf"(?:{label}\.)+[a-z]{{2,63}}", host)
+            or host == PILOT_HOST or
+            (channel == "preview" and not host.endswith(".vercel.app"))):
+        raise Denied(503, "عنوان نسخة التشغيل غير متاح.")
+    return "https://" + host
+
+
 def config():
+    release = release_origin()
+    if release:
+        # Retain existing pilot accounts and RLS. Never select a live database
+        # or privileged key from inherited Production environment variables.
+        return PILOT_BASE, PILOT_PUBLIC_KEY, release
     if field_preview():
         # Keep the target, public key and callback together, even if this preview
         # inherited incomplete settings from another branch of the same project.
@@ -126,6 +153,13 @@ def submission(x):
 def api(env):
     path=env["PATH_INFO"]; method=env["REQUEST_METHOD"]
     if method not in ("GET","POST","PATCH"): raise Denied(405,"الطريقة غير متاحة.")
+    if path == "/api/release" and method == "GET":
+        # A version check only, without accounts, tokens or database requests.
+        if not release_origin():
+            raise Denied(404, "نسخة التشغيل غير متاحة.")
+        revision = os.getenv("VERCEL_GIT_COMMIT_SHA", "")
+        return 200, {"channel": os.environ["VERCEL_ENV"],
+                     "revision": revision if re.fullmatch("[0-9a-f]{40}", revision) else None}, []
     if method!="GET":
         base,_,configured=config()
         origins={configured}

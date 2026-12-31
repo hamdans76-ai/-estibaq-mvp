@@ -32,5 +32,5 @@
       ]
     }
   ],
-  "ignoreCommand": "if [ \"$VERCEL_ENV\" = \"preview\" ]; then case \"$VERCEL_GIT_COMMIT_REF\" in feature/estibaq-fb-field-pilot|feature/estibaq-vercel-lab) exit 1 ;; esac; fi; exit 0"
+  "ignoreCommand": "case \"$VERCEL_ENV:$VERCEL_GIT_COMMIT_REF\" in production:release/estibaq-fb|preview:release/estibaq-fb|preview:feature/estibaq-fb-field-pilot|preview:feature/estibaq-vercel-lab) exit 1 ;; *) exit 0 ;; esac"
 }
