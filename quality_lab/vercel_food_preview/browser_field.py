@@ -79,7 +79,7 @@ def journey(page,i):
     count, baseline, difference = ((6,30,"-18"),(20,32,"+8"))[i]
     user=list(USERS.values())[i]
     def login():
-        if not page.locator("#email").is_visible():page.locator("#login summary").click()
+        expect(page.locator("#email")).to_be_visible()
         page.locator("#email").fill(user["email"])
         page.locator("#password").fill("mock-password-local")
         button("دخول").click()
@@ -144,6 +144,96 @@ def journey(page,i):
     expect(page.locator("#login")).to_be_visible()
 
 
+def account_journey(page,origin):
+    """Exercise owner credentials and member signup separately, without outbound mail."""
+    owner_token=str(uuid4())
+    owner_uid=str(uuid4())
+    owner_mail="admin@example.invalid"
+    invite=str(uuid4())
+    member_mail="invited@example.invalid"
+    actions=[]
+    def auth_stub(path,token=None,method="GET",data=None):
+        route=urlsplit(path).path
+        if method=="POST":
+            actions.append(route)
+        if route=="/auth/v1/token":
+            assert data=={"email":owner_mail,"password":"mock-password-local"}
+            return {"access_token":owner_token}
+        if route=="/rest/v1/rpc/estibaq_portal_invite_check":
+            return data==dict(p_email=member_mail,p_code=invite)
+        if route=="/auth/v1/signup":
+            assert data=={"email":member_mail,"password":"mock-signup-local"}
+            return {}
+        if route=="/auth/v1/recover":
+            assert data=={"email":owner_mail}
+            return {}
+        assert token==owner_token
+        if route=="/auth/v1/user":return dict(id=owner_uid,email=owner_mail,email_confirmed_at=CLOCK)
+        if route=="/auth/v1/logout":return None
+        if route=="/rest/v1/estibaq_portal_admins":return [dict(user_id=owner_uid)]
+        if route in ("/rest/v1/estibaq_portal_slots","/rest/v1/estibaq_portal_applications"):return []
+        raise AssertionError(route)
+
+    with patch.object(portal,"remote",auth_stub):
+        page.goto(origin)
+        loc=page.locator
+        expect(loc("#loginMode")).to_have_attribute("aria-pressed","true")
+        expect(loc("#email")).to_be_visible()
+        expect(loc("#googleLogin")).to_be_visible()
+        expect(loc("#inviteCode")).to_be_hidden()
+        expect(loc("#password")).to_have_attribute("autocomplete","current-password")
+        loc("#signup").click()
+        expect(loc("#inviteCode")).to_be_visible()
+        expect(loc("#password")).to_have_attribute("autocomplete","new-password")
+        loc("#password").fill("should-not-transfer")
+        loc("#loginMode").click()
+        expect(loc("#password")).to_have_value("")
+        expect(loc("#inviteCode")).to_be_disabled()
+        loc("#email").fill(owner_mail)
+        loc("#recover").click()
+        expect(loc("#password")).to_be_hidden()
+        loc("#backToLogin").click()
+        assert not actions
+        loc("#password").fill("mock-password-local")
+        loc("#togglePassword").click()
+        expect(loc("#password")).to_have_attribute("type","text")
+        loc("#togglePassword").click()
+        expect(loc("#password")).to_have_attribute("type","password")
+        loc("#password").press("Enter")
+        expect(loc("#platform")).to_be_visible()
+        expect(loc("#slotCount")).to_have_text("0")
+        expect(loc("#business")).to_be_hidden()
+        loc("#logout").click()
+        expect(loc("#login")).to_be_visible()
+        expect(loc("#password")).to_have_value("")
+        assert actions==["/auth/v1/token","/auth/v1/logout"]
+        loc("#email").fill(owner_mail)
+        loc("#recover").click()
+        loc("#signin").click()
+        expect(loc("#authNotice")).to_contain_text("رسالة تعيين")
+        assert actions[-1]=="/auth/v1/recover"
+        # A real invitation opens registration. Normal entry remains sign-in.
+        page.goto(origin+"/?portal=business#invite="+invite)
+        expect(loc("#inviteCode")).to_have_value(invite)
+        assert "#" not in page.url
+        loc("#email").fill(member_mail)
+        loc("#password").fill("mock-signup-local")
+        loc("#signin").click()
+        expect(loc("#authNotice")).to_contain_text("تأكيد البريد")
+        expect(loc("#inviteCode")).to_be_hidden()
+        expect(loc("#password")).to_have_value("")
+        assert actions[-2:]==["/rest/v1/rpc/estibaq_portal_invite_check","/auth/v1/signup"]
+        assert len(actions)==5
+        page.goto(origin+"/?reset-test#type=recovery&access_token=local-only")
+        expect(loc("#resetPanel")).to_be_visible()
+        expect(loc("#login")).to_be_hidden()
+        loc("#cancelReset").click()
+        expect(loc("#login")).to_be_visible()
+        assert len(actions)==5
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        print("PASS",page.viewport_size["width"],"owner login, role, logout, mode switch, reset, invite signup with mocked REST")
+
+
 def run():
     with make_server("127.0.0.1",0,portal.app,handler_class=Quiet) as httpd, sync_playwright() as p:
         origin=f"http://localhost:{httpd.server_port}"
@@ -155,9 +245,10 @@ def run():
             page.on("pageerror",lambda error:errors.append(str(error)))
             page.set_default_timeout(5000)
             try:
-                page.goto(origin)
                 for i,width in enumerate((390,1320)):
                     page.set_viewport_size({"width":width,"height":850})
+                    account_journey(page,origin)
+                    page.goto(origin)
                     journey(page,i)
                     assert not errors,errors
                     print("PASS",width,"nine tabs, CSV, duplicate, manual, decision, completion, impact, download, logout and re-login")

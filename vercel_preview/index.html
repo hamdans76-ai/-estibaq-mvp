@@ -16,7 +16,238 @@ th{position:sticky;top:0;background:#244454;color:#d5f8f1}
 tr:nth-child(odd){background:#152638}
 .workspace-nav button[aria-pressed=true]{background:#145d56}
 @media(max-width:620px){.workspace-nav{display:grid;grid-template-columns:1fr 1fr}.workspace-nav button{padding:9px 6px;margin:0}.workspace-grid{grid-template-columns:1fr 1fr}#fieldModules .panel{padding:14px}}
-</style></head><body><header><div><strong>استباق</strong><small>المطاعم والمقاهي</small></div><button id="logout" class="secondary hidden">خروج</button></header><main><div id="notice" role="status" aria-live="polite"></div><section id="login" class="panel login"><h1 id="loginTitle">دخول استباق</h1><p>تظهر بوابتك حسب صلاحيتك بعد التحقق من الحساب.</p><button id="googleLogin" type="button" style="width:100%;font-weight:bold">الدخول باستخدام Google</button><p class="muted">لأصحاب المنشآت: استخدم حساب Google المرتبط بالبريد الذي دعاك به مالك استباق.</p><details><summary>الدخول بكلمة مرور للحسابات الحالية</summary><form id="authForm"><label class="field">البريد الإلكتروني<input id="email" type="email" autocomplete="email" required maxlength="254"></label><label class="field">كلمة المرور<input id="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128"></label><label class="field">رمز الدعوة عند إنشاء حساب فقط<input id="inviteCode" type="text" autocomplete="off" maxlength="36" spellcheck="false" placeholder="من مالك استباق"></label><button id="signin" type="submit">دخول</button> <button id="signup" type="button" class="secondary">إنشاء حساب بالدعوة</button><div><button id="recover" type="button" class="secondary">تعيين أو استعادة كلمة المرور</button></div></form></details><p class="muted">التجربة مغلقة بدعوة مسبقة. حساب مالك استباق يمنح من إدارة النظام فقط.</p></section><section id="resetPanel" class="panel login hidden"><h1>تعيين كلمة المرور</h1><p>اختر كلمة مرور خاصة باستباق من 12 حرفًا فأكثر.</p><form id="resetForm"><label class="field">كلمة المرور الجديدة<input id="newPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label><label class="field">إعادة كلمة المرور الجديدة<input id="confirmPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label><button id="savePassword" type="submit">حفظ كلمة المرور</button><button id="cancelReset" type="button" class="secondary">إلغاء</button></form></section><section id="platform" class="hidden"><span class="tag">مالك منصة استباق</span><h1>إدارة المنشآت</h1><p>إدارة المطاعم والمقاهي ودعوات التسجيل والصلاحيات.</p><div class="panel row"><div>المقاعد المحجوزة من 30 <div id="slotCount" class="stat">—</div></div><div>المقاعد المتبقية <div id="slotRemaining" class="stat">—</div></div></div><section class="panel"><h2>إضافة منشأة أو دعوة</h2><form id="inviteForm"><label class="field">بريد صاحب المنشأة<input id="memberEmail" type="email" required maxlength="254"></label><label class="field">طريقة التسجيل<select id="inviteMode"><option value="invite">إنشاء دعوة للتسجيل</option><option value="direct">إضافة بيانات المنشأة مباشرة</option></select></label><div id="draftFields" class="hidden"><label class="field">اسم المنشأة<input id="draftName" maxlength="150"></label><div class="grid"><label class="field">النشاط<select id="draftActivity"><option value="">اختر النشاط</option><option value="restaurant">مطعم</option><option value="cafe">مقهى</option><option value="restaurant_cafe">مطعم ومقهى</option></select></label><label class="field">المدينة<input id="draftCity" maxlength="100"></label></div><label class="field">عدد الفروع<input id="draftCount" type="number" min="1" max="50" value="1"></label><button id="draftPrepare" type="button" class="secondary">تجهيز خانات الفروع</button><div id="draftBranches"></div></div><button id="createInvite" type="submit">حفظ الدعوة أو المنشأة</button></form><p class="muted">تُحجز المنشأة بإضافتها هنا، ولا يفتح حسابها إلا لصاحب البريد المدعو بعد التأكيد.</p></section><section class="panel"><div class="row"><h2>المنشآت والدعوات والصلاحيات</h2><button id="refreshSlots" class="secondary">تحديث</button></div><div id="slotList"></div></section><div class="grid"><article class="panel"><div>طلبات بانتظار المراجعة</div><div id="pendingCount" class="stat">—</div></article><article class="panel"><div>طلبات معتمدة</div><div id="approvedCount" class="stat">—</div></article></div><section class="panel"><div class="row"><h2>طلبات التسجيل</h2><button class="secondary" id="refreshAdmin">تحديث</button></div><div id="requests"></div></section></section><section id="business" class="hidden"><span class="tag">صاحب المنشأة</span><h1>منشأتي</h1><div id="businessStatus"></div><section class="panel hidden" id="registration"><h2>تسجيل منشأة</h2><form id="businessForm"><label class="field">اسم المنشأة<input id="businessName" required maxlength="150"></label><div class="grid"><label class="field">النشاط<select id="activity"><option value="">اختر النشاط</option><option value="restaurant">مطعم</option><option value="cafe">مقهى</option><option value="restaurant_cafe">مطعم ومقهى</option></select></label><label class="field">المدينة<input id="city" required maxlength="100"></label></div><label class="field">عدد الفروع<input id="count" type="number" min="1" max="50" required></label><button type="button" class="secondary" id="prepareBranches">إضافة خانات الفروع</button><div id="branches"></div><button type="submit">إرسال طلب التسجيل</button></form></section><section id="dashboard" class="hidden"><h2>التشغيل الميداني</h2><div id="fieldModules"></div></section></section><footer>بيانات تشغيلية مجمعة فقط. لا تُدخل أسماء العملاء أو بيانات الاتصال أو كلمات مرور المصادر.</footer></main><script src="/field.js"></script><script>
+/* Account access. The signed-in workspace keeps its existing theme. */
+body.guest{background:#f1f4ef;color:#142f2c;font-family:"Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif}
+.guest>header,.guest footer,.guest #notice{display:none}
+.guest main{display:grid;place-items:center;min-height:100vh;min-height:100svh;max-width:none;padding:32px 24px}
+.access-shell{width:min(1056px,100%);display:grid;grid-template-columns:46% 54%;background:#fff;border-radius:28px;overflow:hidden;box-shadow:0 18px 65px -30px #163d3838,0 2px 4px #163d3808;border:1px solid #dde5df}
+.access-shell.hidden,.access-shell .hidden{display:none}
+.brand-scene{display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;background:linear-gradient(142deg,#0b403e,#07423c 38%,#126252);color:#fff}
+.brand-copy{padding:46px 10% 0;position:relative;z-index:1}
+.brand{display:flex;gap:13px;align-items:center;line-height:1.25}
+.brand strong{font-size:30px;font-weight:750;display:block}
+.brand small{display:block;color:#cae6db;margin-top:3px;font-size:13px}
+.brand svg{flex:none;width:54px;height:54px}
+.brand-title{font-size:clamp(30px,3.5vw,44px);line-height:1.5;font-weight:700;margin:56px 0 0}
+.brand-title span{color:#b9edb4;display:block}
+.brand-copy p{color:#d6ede5;max-width:340px;line-height:1.95;font-size:16px;margin:12px 0 0}
+.cafe-art{display:block;width:100%;margin-top:10px}
+.access-form{align-self:center;min-width:0;padding:48px clamp(32px,6vw,82px)}
+.access-form h1{font-size:30px;line-height:1.5;margin:0;font-weight:700;color:#103b34}
+.access-form p{font-size:14px;color:#536b66;margin:6px 0 22px;line-height:1.8}
+.access-form button,.access-form input{font-family:inherit;font-size:15px;border-radius:12px;margin:0}
+.access-form button{display:flex;gap:8px;justify-content:center;align-items:center;min-height:48px;font-weight:600;transition:background-color .15s,color .15s;padding:8px 12px}
+.access-form button:hover:enabled{filter:brightness(.96)}
+.access-form button:focus-visible,.access-form input:focus-visible{outline:3px solid #53ac97;outline-offset:2px}
+.access-form .auth-switch{display:grid;grid-template-columns:1fr 1fr;border-radius:14px;background:#eef3f0;padding:5px;gap:4px;margin-bottom:26px}
+.auth-switch button{border-radius:10px;color:#465f5b;background:transparent;min-height:43px;padding:5px 4px;font-size:14px}
+.auth-switch button[aria-pressed=true]{background:white;color:#00654f;box-shadow:0 1px 5px #0e40351f}
+.access-form .icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.access-form label,.access-form .field{font-size:14px;font-weight:600;color:#203f39}
+.access-form .field{margin:16px 0 0;gap:7px}
+.access-form .field-head{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.access-form .input-box{display:flex;align-items:center;position:relative}
+.input-box>.icon{position:absolute;right:16px;color:#708b82;pointer-events:none}
+.access-form input{height:52px;background:white;border:1px solid #cedad4;color:#152e28;font-size:16px;font-weight:400;min-width:0;line-height:1.4;padding:0 15px}
+.access-form .input-box input{padding-right:48px;text-align:right}
+.access-form input::placeholder{color:#74837f;font-size:14px;opacity:1}
+.access-form #password{padding-left:48px}
+.access-form input:focus{border-color:#17826d}
+.access-form #togglePassword{position:absolute;left:3px;background:none;color:#607d75;padding:0;width:44px;min-height:44px}
+#togglePassword[aria-pressed=false] .slash{display:none}
+.access-form .text-action{background:transparent;padding:0;color:#006c58;font-size:13px;min-height:30px}
+.access-form .text-action:hover{text-decoration:underline}
+.access-form .submit,.access-form .google{width:100%;min-height:52px}
+.access-form .submit{background:#06735e;color:white;gap:12px;margin-top:24px;font-size:16px}
+.access-form .submit:hover:enabled{background:#075d50}
+.access-form .or{display:flex;align-items:center;gap:14px;font-size:13px;color:#61756f;margin:17px 0}
+.or::before,.or::after{content:"";flex:1;border-top:1px solid #dfe7e2}
+.access-form .google{background:white;color:#1d3932;border:1px solid #cddad3;gap:12px}
+.access-form .back{margin:15px auto 0;font-size:14px}
+.access-form .status{font-size:14px;color:#78420d;background:#fff5e5;margin:0 0 16px;border-color:#d08d36;overflow-wrap:anywhere}
+.access-form .status.success{color:#155745;background:#eaf7ee;border-color:#1e8062}
+.access-form .note{color:#60746e;font-size:13px;margin:12px 0 0;text-align:center}
+@media(max-width:800px){
+  .guest main{padding:0;display:block;background:#fff}
+  .access-shell{display:block;width:100%;border:0;border-radius:0;box-shadow:none}
+  .brand-scene{height:clamp(112px,29vw,156px);justify-content:center;flex-direction:row;align-items:center}
+  .brand-copy{width:min(100%,500px);margin:auto;padding:0 6%}
+  .brand-title,.brand-copy p{display:none}
+  .brand strong{font-size:25px}
+  .brand small{font-size:12px}
+  .brand svg{width:44px;height:44px}
+  .brand{gap:9px}
+  .cafe-art{position:absolute;bottom:0;left:max(0px,calc(50% - 290px));width:min(44%,236px);margin:0;mask-image:linear-gradient(to right,#000 82%,transparent)}
+  .access-form{margin:auto;max-width:492px;padding:26px clamp(22px,6vw,36px) max(24px,env(safe-area-inset-bottom))}
+  .access-form h1{font-size:25px}
+  .access-form p{margin:4px 0 18px}
+  .access-form .auth-switch{margin-bottom:22px}
+  .access-form .submit{margin-top:20px}
+  .access-form .or{margin:14px 0}
+}
+@media(max-width:360px){
+  .auth-switch button{font-size:13px;gap:5px}
+  .brand svg{width:34px;height:34px}
+  .cafe-art{width:48%}
+  .access-form{padding:20px 16px}
+}
+</style></head><body class="guest"><header><div><strong>استباق</strong><small>المطاعم والمقاهي</small></div><button id="logout" class="secondary hidden">خروج</button></header><main><div id="notice" role="status" aria-live="polite"></div>
+<div id="access" class="access-shell hidden">
+  <aside class="brand-scene">
+    <div class="brand-copy">
+      <div class="brand">
+        <svg viewBox="0 0 56 56" aria-hidden="true">
+          <rect width="56" height="56" rx="17" fill="#b9edb4"/>
+          <path d="M11 34h7l7-15 6 18 5-10h8" fill="none" stroke="#0b493e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="42" cy="14" r="4" fill="#0b493e"/>
+        </svg>
+        <div><strong>استباق</strong><small>للمطاعم والمقاهي</small></div>
+      </div>
+      <div class="brand-title">كل فروعك<span>في مكان واحد</span></div>
+      <p>تابع جودة الخدمة في كل فرع، من أول إنذار حتى قياس أثر المعالجة.</p>
+    </div>
+    <svg class="cafe-art" viewBox="0 0 490 328" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#e18c4f"/><stop offset="1" stop-color="#ffdfa0"/></linearGradient>
+        <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#edba7e"/><stop offset=".5" stop-color="#ffe4b4"/></linearGradient>
+        <g id="lamp">
+          <path d="M0 0v28" stroke="#63462c" stroke-width="2"/><circle cy="37" r="6" fill="#fff8cf"/>
+          <path d="M-14 35q14-19 28 0z" fill="#175247"/>
+        </g>
+        <g id="plant">
+          <path fill="#347d59" d="M0 1Q-36-16-31-42Q-5-38 0 1M0 1Q-20-29 1-65Q15-30 0 1"/>
+          <path fill="#81ba71" d="M0 2Q-3-34 26-47Q29-18 0 2M-2 0Q-24-1-31-24Q-10-17-2 0"/>
+          <path fill="#a1d589" d="M1 0Q10-21 31-23Q23-4 1 0"/>
+          <path fill="#db7849" d="M-18-2H18L13 29H-13z"/><path fill="#f69d62" d="M-20-4H20V3H-20z"/>
+        </g>
+        <g id="chair" fill="none" stroke="#164838" stroke-width="4" stroke-linecap="round">
+          <path d="M0 0h27m-25 0-4 26M22 0l4 26M3 0l-6-37"/><path d="M-2-30v12" stroke="#d98047" stroke-width="8"/>
+        </g>
+        <g id="star" fill="#e1f6c2"><path d="M0-5 1.4-1.4 5 0 1.4 1.4 0 5-1.4 1.4-5 0-1.4-1.4Z"/></g>
+      </defs>
+      <circle cx="86" cy="60" r="42" fill="#f8df96" opacity=".08"/>
+      <circle cx="86" cy="60" r="28" fill="#ffe3a2"/>
+      <path fill="#6fb29b" opacity=".5" d="M34 71h102q-2-7-16-7-13-20-32-1-19-6-27 4H34zM315 39h99q-14-3-24-3-10-20-30-3-10-2-20 3z"/>
+      <use href="#star" x="156" y="49"/><use href="#star" x="38" y="20"/><use href="#star" x="279" y="18"/><use href="#star" x="439" y="69"/>
+      <path fill="#29715f" d="M0 136h31V96h29v34h37v43h254v-60h26V77h32v42h29v-17h32v35h20v150H0z"/>
+      <path fill="#144f48" d="M0 176h58v-26h75v110h244V143h79v20h34v143H0z"/>
+      <g stroke="#c6da94" stroke-width="5" stroke-dasharray="7 12" opacity=".48">
+        <path d="M414 156h39m-31 12h28M8 194h39m-31 12h20"/>
+      </g>
+      <path fill="#35765e" d="M0 284h490v44H0z"/>
+      <ellipse cx="249" cy="297" rx="214" ry="12" fill="#092f2c" opacity=".55"/>
+      <rect x="92" y="94" width="305" height="194" rx="3" fill="url(#wall)"/>
+      <rect x="86" y="84" width="317" height="12" rx="4" fill="#ffdba6"/>
+      <path fill="#ce844f" d="M92 96h305v5H92zM91 273h307v15H91z"/>
+      <rect x="187" y="72" width="116" height="56" rx="11" fill="#0f5545" stroke="#ffdda6" stroke-width="4"/>
+      <g fill="none" stroke="#ffdda6" stroke-width="2.5" stroke-linecap="round">
+        <path d="M229 97h27v5a12 10 0 0 1-12 10h-3a12 10 0 0 1-12-10zM256 99h4a4 4 0 0 1 0 8h-6M226 115h38M238 92q-5-5 0-9m8 9q-5-5 0-9"/>
+      </g>
+      <g fill="#174a3d">
+        <rect x="109" y="169" width="170" height="92" rx="3"/>
+        <rect x="296" y="169" width="82" height="119" rx="3"/>
+      </g>
+      <rect x="115" y="174" width="158" height="81" fill="url(#glass)"/>
+      <rect x="303" y="175" width="68" height="84" fill="url(#glass)"/>
+      <use href="#lamp" x="154" y="172"/><use href="#lamp" x="232" y="172"/><use href="#lamp" x="338" y="172"/>
+      <path d="M115 235h158v20H115z" fill="#aa6240"/><path d="M115 230h158v6H115z" fill="#81452f"/>
+      <path d="M144 230v-14h31v14M221 230v-9h6v9m4 0v-13h7v13m5 0v-18h6v18" fill="#326049"/>
+      <path stroke="#144637" stroke-width="5" d="M193 174v83M113 187h161M337 174v87"/>
+      <path fill="#256952" d="M303 265h68v18h-68z"/>
+      <rect x="305" y="233" width="4" height="16" rx="2" fill="#ffe3aa"/>
+      <path fill="#fdf1cf" d="M96 126H394L422 165H68z"/>
+      <path fill="#df744a" d="M96 126h23l-24 39H68zm46 0h23l-15 39h-28zm46 0h23l-7 39h-27zm46 0h22l3 39h-28zm45 0h23l11 39h-27zm46 0h23l20 39h-28zm46 0h23l28 39h-27z"/>
+      <path fill="#fce2b6" d="M68 165h354v4q-14 21-27 0-14 21-27 0-14 21-28 0-14 21-27 0-14 21-27 0-14 21-27 0-14 21-28 0-14 21-27 0-14 21-27 0-14 21-27 0-14 21-28 0-14 21-27 0-14 21-27 0z"/>
+      <path fill="#bd5839" d="M68 165h27v4q-14 21-27 0zm54 0h28v4q-14 21-28 0zm55 0h27v4q-14 21-27 0zm54 0h28v4q-14 21-28 0zm55 0h27v4q-14 21-27 0zm54 0h28v4q-14 21-28 0zm55 0h27v4q-14 21-27 0z"/>
+      <path d="M89 288h312" stroke="#efa66b" stroke-width="6"/>
+      <use href="#plant" x="88" y="265"/><use href="#plant" transform="translate(399 265) scale(-1 1)"/>
+      <use href="#chair" x="136" y="269"/><use href="#chair" transform="translate(249 269) scale(-1 1)"/>
+      <path fill="none" stroke="#183e35" stroke-width="6" stroke-linecap="round" d="M193 254v39m-15 0h30"/>
+      <rect x="151" y="247" width="84" height="8" rx="4" fill="#ef9c5d"/>
+      <path d="M188 234h10l-1 13h-8z" fill="#fcdfab"/>
+      <path d="M193 235q-11-1-10-12 9 1 10 12 1-14 9-16 2 14-9 16" fill="#518c53"/>
+      <path d="M42 270v-75m0 49-17-17m17 2 19-20M447 273v-83m0 47-17-20m17 10 18-24" stroke="#142f2b" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <g fill="#519665"><ellipse cx="40" cy="193" rx="32" ry="52"/><ellipse cx="450" cy="174" rx="32" ry="53"/></g>
+      <path d="M42 270v-86m0 42-17-17m17 2 16-17M447 273v-96m0 34-16-20m16 8 17-21" stroke="#215748" stroke-width="5" stroke-linecap="round" fill="none"/>
+      <path fill="#153e35" d="M0 266q28-34 56-5v28H0zm432 2q22-34 58-20v41h-58z"/>
+      <path d="M67 314h49m18 0h12m204 1h65m-123-13h28m-125 18h56" stroke="#80b88b" opacity=".55" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+  </aside>
+  <div class="access-form">
+    <div id="authNotice" role="status" aria-live="polite"></div>
+    <section id="login" aria-labelledby="loginTitle">
+      <div class="auth-switch" role="group" aria-label="خيارات الحساب">
+        <button id="loginMode" type="button" aria-pressed="true">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12h12m-5-5 5 5-5 5"/></svg>
+          تسجيل الدخول
+        </button>
+        <button id="signup" type="button" aria-pressed="false">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M19 8v6m-3-3h6"/></svg>
+          إنشاء حساب
+        </button>
+      </div>
+      <h1 id="loginTitle">أهلًا بعودتك</h1>
+      <p id="loginHint">سجّل الدخول إلى حسابك في استباق.</p>
+      <form id="authForm" method="post">
+        <div class="field">
+          <label for="email">البريد الإلكتروني</label>
+          <div class="input-box">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="m3 7 8 6a2 2 0 0 0 2 0l8-6"/></svg>
+            <input id="email" name="email" type="email" dir="ltr" inputmode="email" placeholder="name@example.com" spellcheck="false" autocomplete="email" required maxlength="254">
+          </div>
+        </div>
+        <div id="passwordField" class="field">
+          <div class="field-head">
+            <label for="password">كلمة المرور</label>
+            <button id="recover" type="button" class="text-action">نسيت كلمة المرور؟</button>
+          </div>
+          <div class="input-box">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg>
+            <input id="password" name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128" dir="auto" placeholder="أدخل كلمة المرور">
+            <button id="togglePassword" type="button" aria-label="إظهار كلمة المرور" aria-pressed="false" aria-controls="password">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12Q12-4 22.5 12 12 28 1.5 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="m3 3 18 18"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="inviteField" class="field hidden">
+          <label for="inviteCode">رمز الدعوة</label>
+          <div class="input-box">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM15 5v2m0 4v2m0 4v2"/></svg>
+            <input id="inviteCode" type="text" dir="auto" autocomplete="off" maxlength="36" spellcheck="false" placeholder="الرمز المرفق بدعوتك" disabled>
+          </div>
+        </div>
+        <button id="signin" class="submit" type="submit">
+          <span id="submitLabel">دخول</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+        </button>
+      </form>
+      <button id="backToLogin" type="button" class="text-action back hidden">العودة إلى تسجيل الدخول</button>
+      <div id="googleOption">
+        <div class="or">أو</div>
+        <button class="google" id="googleLogin" type="button">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.09-1.92 3.27-4.75 3.27-8.1Z"/>
+            <path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.56-2.77c-.99.66-2.25 1.05-3.72 1.05-2.86 0-5.29-1.93-6.16-4.53H2.16v2.85A11 11 0 0 0 12 23Z"/>
+            <path fill="#fbbc05" d="M5.84 14.09a6.6 6.6 0 0 1 0-4.18V7.06H2.16a11.02 11.02 0 0 0 0 9.88Z"/>
+            <path fill="#ea4335" d="M12 5.38c1.62 0 3.08.56 4.22 1.65l3.15-3.15A10.58 10.58 0 0 0 12 1a11 11 0 0 0-9.84 6.06l3.68 2.85C6.71 7.31 9.14 5.38 12 5.38Z"/>
+          </svg>
+          المتابعة باستخدام Google
+        </button>
+      </div>
+    </section>
+    <section id="resetPanel" class="hidden" aria-labelledby="resetTitle">
+      <h1 id="resetTitle">تعيين كلمة المرور</h1>
+      <p>اختر كلمة مرور من 12 حرفًا فأكثر.</p>
+      <form id="resetForm">
+        <label class="field">كلمة المرور الجديدة<input id="newPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label>
+        <label class="field">إعادة كلمة المرور الجديدة<input id="confirmPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label>
+        <button id="savePassword" class="submit" type="submit">حفظ كلمة المرور</button>
+        <button id="cancelReset" type="button" class="text-action back">إلغاء</button>
+      </form>
+    </section>
+  </div>
+</div>
+<section id="platform" class="hidden"><span class="tag">مالك منصة استباق</span><h1>إدارة المنشآت</h1><p>إدارة المطاعم والمقاهي ودعوات التسجيل والصلاحيات.</p><div class="panel row"><div>المقاعد المحجوزة من 30 <div id="slotCount" class="stat">—</div></div><div>المقاعد المتبقية <div id="slotRemaining" class="stat">—</div></div></div><section class="panel"><h2>إضافة منشأة أو دعوة</h2><form id="inviteForm"><label class="field">بريد صاحب المنشأة<input id="memberEmail" type="email" required maxlength="254"></label><label class="field">طريقة التسجيل<select id="inviteMode"><option value="invite">إنشاء دعوة للتسجيل</option><option value="direct">إضافة بيانات المنشأة مباشرة</option></select></label><div id="draftFields" class="hidden"><label class="field">اسم المنشأة<input id="draftName" maxlength="150"></label><div class="grid"><label class="field">النشاط<select id="draftActivity"><option value="">اختر النشاط</option><option value="restaurant">مطعم</option><option value="cafe">مقهى</option><option value="restaurant_cafe">مطعم ومقهى</option></select></label><label class="field">المدينة<input id="draftCity" maxlength="100"></label></div><label class="field">عدد الفروع<input id="draftCount" type="number" min="1" max="50" value="1"></label><button id="draftPrepare" type="button" class="secondary">تجهيز خانات الفروع</button><div id="draftBranches"></div></div><button id="createInvite" type="submit">حفظ الدعوة أو المنشأة</button></form><p class="muted">تُحجز المنشأة بإضافتها هنا، ولا يفتح حسابها إلا لصاحب البريد المدعو بعد التأكيد.</p></section><section class="panel"><div class="row"><h2>المنشآت والدعوات والصلاحيات</h2><button id="refreshSlots" class="secondary">تحديث</button></div><div id="slotList"></div></section><div class="grid"><article class="panel"><div>طلبات بانتظار المراجعة</div><div id="pendingCount" class="stat">—</div></article><article class="panel"><div>طلبات معتمدة</div><div id="approvedCount" class="stat">—</div></article></div><section class="panel"><div class="row"><h2>طلبات التسجيل</h2><button class="secondary" id="refreshAdmin">تحديث</button></div><div id="requests"></div></section></section><section id="business" class="hidden"><span class="tag">صاحب المنشأة</span><h1>منشأتي</h1><div id="businessStatus"></div><section class="panel hidden" id="registration"><h2>تسجيل منشأة</h2><form id="businessForm"><label class="field">اسم المنشأة<input id="businessName" required maxlength="150"></label><div class="grid"><label class="field">النشاط<select id="activity"><option value="">اختر النشاط</option><option value="restaurant">مطعم</option><option value="cafe">مقهى</option><option value="restaurant_cafe">مطعم ومقهى</option></select></label><label class="field">المدينة<input id="city" required maxlength="100"></label></div><label class="field">عدد الفروع<input id="count" type="number" min="1" max="50" required></label><button type="button" class="secondary" id="prepareBranches">إضافة خانات الفروع</button><div id="branches"></div><button type="submit">إرسال طلب التسجيل</button></form></section><section id="dashboard" class="hidden"><h2>التشغيل الميداني</h2><div id="fieldModules"></div></section></section><footer>بيانات تشغيلية مجمعة فقط. لا تُدخل أسماء العملاء أو بيانات الاتصال أو كلمات مرور المصادر.</footer></main><script src="/field.js"></script><script>
 'use strict';
 // Recovery tokens are kept only in memory, never in browser storage or a URL after page load.
 const oauthParams=new URLSearchParams(location.search);
@@ -32,37 +263,119 @@ for(const k of [...recoveryParams.keys()])recoveryParams.delete(k);
 if(location.hash){history.replaceState(null,'',location.pathname+location.search);}
 const el=id=>document.getElementById(id), show=(id,v)=>el(id).classList.toggle('hidden',!v);
 const txt=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=String(value);if(cls)n.className=cls;return n};
-function msg(s){el('notice').replaceChildren(txt('div',s,'status'))}
+function msg(s,success=false){
+  const guest=document.body.classList.contains('guest');
+  const area=el(guest?'authNotice':'notice');
+  area.replaceChildren(txt('div',s,success?'status success':'status'));
+  if(guest&&area.getBoundingClientRect().top<0)area.scrollIntoView({block:'nearest'});
+}
 function panel(s){const p=document.createElement('div');p.className='section';p.append(txt('p',s));return p}
 async function api(path,method='GET',data){const opt={method,credentials:'same-origin',headers:{'X-Estibaq-Request':'1'}};if(data!==undefined){opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(data)}const r=await fetch('/api/'+path,opt);const x=await r.json();if(!r.ok){const e=new Error(x.error||'تعذر إتمام الطلب.');e.status=r.status;throw e}return x}
 const stateLabel={pending:'بانتظار المراجعة',approved:'معتمد',rejected:'مرفوض'};
 const activityLabel={restaurant:'مطعم',cafe:'مقهى',restaurant_cafe:'مطعم ومقهى'};
-function clearPortals(){fieldGeneration++;show('platform',false);show('business',false);show('login',false);show('logout',false);show('registration',false);show('dashboard',false);el('requests').replaceChildren();el('slotList').replaceChildren();el('inviteForm').reset();show('draftFields',false);el('draftBranches').replaceChildren();el('slotCount').textContent='—';el('slotRemaining').textContent='—';el('businessStatus').replaceChildren();el('fieldModules').replaceChildren();el('pendingCount').textContent='—';el('approvedCount').textContent='—';el('branches').replaceChildren();el('businessForm').reset()}
-function loggedOut(){clearPortals();el('notice').replaceChildren();show('login',true);el('authForm').reset();el('inviteCode').value=initialInvite}
-async function enter(){clearPortals();try{const me=await api('me');show('logout',true);if(me.role==='platform_owner'){if(oauthParams.get('portal')==='business'){loggedOut();msg('هذه دعوة خاصة بالمنشآت. افتح الرابط الرئيسي لإدارة المنصة.');return}show('platform',true);await Promise.all([loadAdmin(),loadSlots()])}else if(me.role==='business_owner'){show('business',true);await loadBusiness()}else throw new Error('صلاحية غير معروفة.')}catch(e){loggedOut();if(e.status!==401)msg(e.message)}}
+function clearPortals(){fieldGeneration++;show('access',false);show('platform',false);show('business',false);show('login',false);show('logout',false);show('registration',false);show('dashboard',false);el('requests').replaceChildren();el('slotList').replaceChildren();el('inviteForm').reset();show('draftFields',false);el('draftBranches').replaceChildren();el('slotCount').textContent='—';el('slotRemaining').textContent='—';el('businessStatus').replaceChildren();el('fieldModules').replaceChildren();el('pendingCount').textContent='—';el('approvedCount').textContent='—';el('branches').replaceChildren();el('businessForm').reset()}
+let accountMode='login';
+function revealPassword(visible){
+  el('password').type=visible?'text':'password';
+  el('togglePassword').setAttribute('aria-pressed',String(visible));
+}
+function setAccountMode(mode){
+  const signup=mode==='signup',recover=mode==='recover';
+  accountMode=mode;
+  el('authNotice').replaceChildren();
+  el('loginMode').setAttribute('aria-pressed',String(!signup));
+  el('signup').setAttribute('aria-pressed',String(signup));
+  el('loginTitle').textContent=signup?'أنشئ حسابك':recover?'استعادة كلمة المرور':'أهلًا بعودتك';
+  el('loginHint').textContent=signup?'التسجيل بدعوة. استخدم البريد الذي وصلتك عليه الدعوة، ثم أكمل بيانات منشأتك بعد تأكيده.':
+    recover?'أدخل بريد حسابك لتصلك رسالة استعادة كلمة المرور.':'سجّل الدخول إلى حسابك في استباق.';
+  el('submitLabel').textContent=signup?'إنشاء حساب بالدعوة':recover?'إرسال رابط الاستعادة':'دخول';
+  show('backToLogin',recover);
+  show('googleOption',!recover);
+  show('recover',mode==='login');
+  show('passwordField',!recover);
+  show('inviteField',signup);
+  el('inviteCode').disabled=!signup;
+  el('password').disabled=recover;
+  el('password').autocomplete=signup?'new-password':'current-password';
+  el('password').placeholder=signup?'12 حرفًا على الأقل':'أدخل كلمة المرور';
+  el('password').value='';
+  revealPassword(false);
+}
+function openAccess(reset=false){
+  document.body.classList.add('guest');
+  show('access',true);
+  show('login',!reset);
+  show('resetPanel',reset);
+  el('authNotice').replaceChildren();
+  el('notice').replaceChildren();
+}
+function loggedOut(){
+  clearPortals();
+  openAccess();
+  el('authForm').reset();
+  el('inviteCode').value=initialInvite;
+  setAccountMode(initialInvite?'signup':'login');
+}
+function lockAccess(busy){
+  for(const id of ['signin','signup','loginMode','recover','backToLogin','googleLogin']){
+    el(id).disabled=busy;
+  }
+  el('authForm').setAttribute('aria-busy',String(busy));
+}
+async function submitAccess(e){
+  e.preventDefault();
+  if(el('signin').disabled||!el('authForm').reportValidity())return;
+  const mode=accountMode;
+  const data={email:el('email').value.trim()};
+  if(mode!=='recover')data.password=el('password').value;
+  if(mode==='signup')data.invite_code=el('inviteCode').value.trim();
+  lockAccess(true);
+  try{
+    const result=await api(mode,'POST',data);
+    el('password').value='';
+    revealPassword(false);
+    if(mode==='login'){
+      await enter();
+    }else{
+      setAccountMode('login');
+      el('inviteCode').value='';
+      msg(result.message,true);
+    }
+  }catch(err){
+    msg(err.message);
+  }finally{
+    lockAccess(false);
+  }
+}
+el('loginMode').onclick=()=>{if(accountMode!=='login')setAccountMode('login')};
+el('signup').onclick=()=>{if(accountMode!=='signup')setAccountMode('signup')};
+el('recover').onclick=()=>setAccountMode('recover');
+el('backToLogin').onclick=()=>setAccountMode('login');
+el('togglePassword').onclick=()=>revealPassword(el('password').type==='password');
+el('authForm').onsubmit=submitAccess;
+async function enter(){clearPortals();try{const me=await api('me');document.body.classList.remove('guest');show('logout',true);if(me.role==='platform_owner'){if(oauthParams.get('portal')==='business'){loggedOut();msg('هذه دعوة خاصة بالمنشآت. افتح الرابط الرئيسي لإدارة المنصة.');return}show('platform',true);await Promise.all([loadAdmin(),loadSlots()])}else if(me.role==='business_owner'){show('business',true);await loadBusiness()}else throw new Error('صلاحية غير معروفة.')}catch(e){loggedOut();if(e.status!==401)msg(e.message)}}
 function describe(row){const box=document.createElement('article');box.className='section';box.append(txt('h3',row.business_name),txt('p',activityLabel[row.activity]+' · '+row.city+' · '+row.declared_count+' فرع'),txt('span',stateLabel[row.status]||'غير متاح','tag'));const list=document.createElement('ul');for(const b of row.branches||[])list.append(txt('li',b.name+' — '+b.city));box.append(list);return box}
 async function loadAdmin(){const x=await api('platform');const rows=x.applications||[];el('requests').replaceChildren();el('pendingCount').textContent=rows.filter(a=>a.status==='pending').length;el('approvedCount').textContent=rows.filter(a=>a.status==='approved').length;if(!rows.length)el('requests').append(panel('لا توجد طلبات تسجيل.'));for(const a of rows){const box=describe(a);if(a.status==='pending'){for(const [s,label] of [['approved','قبول الطلب'],['rejected','رفض الطلب']]){const b=txt('button',label,s==='rejected'?'danger':'');b.onclick=async()=>{if(!confirm(label+' لمنشأة '+a.business_name+'؟'))return;b.disabled=true;try{await api('platform/review','PATCH',{id:a.id,status:s});await loadAdmin();msg('تم تسجيل قرار المراجعة.')}catch(e){msg(e.message);b.disabled=false}};box.append(b,document.createTextNode(' '))}}el('requests').append(box)}}
 async function loadBusiness(){const x=await api('business');const rows=x.applications||[];el('businessStatus').replaceChildren();show('registration',rows.length===0);show('dashboard',rows.length===1&&rows[0].status==='approved');if(!rows.length){el('businessStatus').append(panel('لم تسجل منشأة بعد.'));if(x.draft){el('businessName').value=x.draft.business_name;el('activity').value=x.draft.activity;el('city').value=x.draft.city;el('count').value=x.draft.declared_count;renderBranchInputs('branches',x.draft.declared_count,x.draft.branches);el('businessStatus').append(panel('أضاف مالك المنصة بيانات منشأتك مسبقًا. راجعها وأرسل الطلب.'))}}else{const a=rows[0];el('businessStatus').append(describe(a));if(a.status==='pending')el('businessStatus').append(panel('طلبك لدى مالك المنصة. لن تفعل لوحة الرصد قبل الموافقة.'));if(a.status==='rejected')el('businessStatus').append(panel('لم يعتمد الطلب. تواصل مع إدارة المنصة.'));if(a.status==='approved'){await renderWorkspace(a)}}}
-async function auth(signup){if(!el('authForm').reportValidity())return;const email=el('email').value,password=el('password').value;el('signin').disabled=el('signup').disabled=true;try{const x=await api(signup?'signup':'login','POST',signup?{email,password,invite_code:el('inviteCode').value.trim()}:{email,password});el('password').value='';msg(x.message);if(!signup)await enter()}catch(e){msg(e.message)}finally{el('signin').disabled=el('signup').disabled=false}}
 function renderBranchInputs(containerId,n,old=[]){const container=el(containerId);container.replaceChildren();for(let i=0;i<n;i++){const b=txt('div','','section branch');b.append(txt('h3','الفرع '+(i+1)));for(const [label,cls,max] of [['اسم الفرع','name',120],['المدينة','city',100]]){const l=txt('label',label,'field'),v=document.createElement('input');v.required=true;v.maxLength=max;v.className=cls;v.value=old[i]?.[cls]||'';l.append(v);b.append(l)}container.append(b)}}
 function draftBranches(){return [...el('draftBranches').querySelectorAll('.branch')].map(b=>({name:b.querySelector('.name').value,city:b.querySelector('.city').value}))}
 el('inviteMode').onchange=()=>{const direct=el('inviteMode').value==='direct';show('draftFields',direct);for(const x of ['draftName','draftActivity','draftCity','draftCount'])el(x).required=direct;if(direct&&!el('draftBranches').children.length)renderBranchInputs('draftBranches',1);if(!direct)el('draftBranches').replaceChildren()};
 el('draftPrepare').onclick=()=>{const n=Number(el('draftCount').value);if(!Number.isInteger(n)||n<1||n>50){msg('حدد عدد الفروع من 1 إلى 50.');return}renderBranchInputs('draftBranches',n,draftBranches())};
-function invitationText(s){return 'دعوة إلى تجربة استباق للمطاعم والمقاهي. افتح الرابط ثم اضغط الدخول باستخدام Google واختر الحساب المطابق لبريد الدعوة. '+location.origin+'/?portal=business#invite='+s.invite_code}
+function invitationText(s){return 'دعوة إلى تجربة استباق للمطاعم والمقاهي. افتح الرابط وأنشئ حسابك بالبريد المدعو، أو اختر المتابعة باستخدام Google بالبريد نفسه. '+location.origin+'/?portal=business#invite='+s.invite_code}
 async function loadSlots(){const x=await api('platform/slots');el('slotCount').textContent=x.slots.length;el('slotRemaining').textContent=x.limit-x.slots.length;el('createInvite').disabled=x.slots.length>=x.limit;const box=el('slotList');box.replaceChildren();if(!x.slots.length)box.append(panel('لا توجد منشآت أو دعوات بعد.'));
 for(const s of x.slots){const item=txt('article','','section');item.append(txt('h3',s.draft?.business_name||s.email),txt('p',s.email),txt('span',!s.enabled?'موقوف':s.claimed_by?'حساب مرتبط':'بانتظار التسجيل','tag'));if(s.draft)item.append(txt('p',activityLabel[s.draft.activity]+' · '+s.draft.city+' · '+s.draft.declared_count+' فرع'));
 if(s.enabled&&!s.claimed_by){const copy=txt('button','نسخ رابط الدعوة','secondary');copy.onclick=async()=>{try{await navigator.clipboard.writeText(invitationText(s));msg('تم نسخ الدعوة. أرسلها إلى صاحب البريد المدعو.')}catch(e){msg(invitationText(s))}};const send=txt('a','فتح البريد لإرسال الدعوة');send.href='mailto:'+encodeURIComponent(s.email)+'?subject='+encodeURIComponent('دعوة استباق')+'&body='+encodeURIComponent(invitationText(s));item.append(document.createElement('br'),copy,document.createTextNode(' '),send)}
 const toggle=txt('button',s.enabled?'إيقاف الوصول':'تفعيل الوصول',s.enabled?'danger':'secondary');toggle.onclick=async()=>{if(!confirm(toggle.textContent+' لهذا الحساب؟'))return;toggle.disabled=true;try{await api('platform/slots','PATCH',{seat:s.seat,enabled:!s.enabled});await loadSlots();msg('تم تحديث صلاحية المنشأة.')}catch(e){msg(e.message);toggle.disabled=false}};item.append(document.createElement('br'),toggle);box.append(item)}}
 el('refreshSlots').onclick=()=>loadSlots().catch(e=>msg(e.message));
 el('inviteForm').onsubmit=async e=>{e.preventDefault();const mode=el('inviteMode').value;let draft=null;if(mode==='direct'){const branches=draftBranches(),count=Number(el('draftCount').value);if(branches.length!==count){msg('جهز خانات الفروع بحسب العدد المحدد.');return}draft={business_name:el('draftName').value,activity:el('draftActivity').value,city:el('draftCity').value,declared_count:count,branches}}el('createInvite').disabled=true;try{await api('platform/slots','POST',{email:el('memberEmail').value,mode,draft});el('inviteForm').reset();el('inviteMode').onchange();await loadSlots();msg('تم حفظ الدعوة. أرسلها إلى صاحب البريد.')}catch(e){msg(e.message);el('createInvite').disabled=false}};
-el('recover').onclick=async()=>{if(!el('email').reportValidity())return;el('recover').disabled=true;try{const x=await api('recover','POST',{email:el('email').value});msg(x.message);el('password').value=''}catch(e){msg(e.message)}finally{el('recover').disabled=false}};
 function finishReset(){recoveryToken='';el('resetForm').reset();show('resetPanel',false);loggedOut()}
 el('cancelReset').onclick=finishReset;
-el('resetForm').onsubmit=async e=>{e.preventDefault();if(!recoveryToken){msg('رابط الاستعادة غير صالح. اطلب رابطًا جديدًا.');return}if(el('newPassword').value!==el('confirmPassword').value){msg('كلمتا المرور غير متطابقتين.');return}el('savePassword').disabled=true;try{const x=await api('reset-password','POST',{access_token:recoveryToken,password:el('newPassword').value});finishReset();msg(x.message)}catch(e){msg(e.message);if(e.status===401||e.status===403)finishReset()}finally{el('savePassword').disabled=false}};
-el('googleLogin').onclick=async()=>{el('googleLogin').disabled=true;try{const x=await api('google/start','POST',{});location.assign(x.url)}catch(e){msg(e.message);el('googleLogin').disabled=false}};
+el('resetForm').onsubmit=async e=>{e.preventDefault();if(!recoveryToken){msg('رابط الاستعادة غير صالح. اطلب رابطًا جديدًا.');return}if(el('newPassword').value!==el('confirmPassword').value){msg('كلمتا المرور غير متطابقتين.');return}el('savePassword').disabled=true;try{const x=await api('reset-password','POST',{access_token:recoveryToken,password:el('newPassword').value});finishReset();msg(x.message,true)}catch(e){msg(e.message);if(e.status===401||e.status===403)finishReset()}finally{el('savePassword').disabled=false}};
+el('googleLogin').onclick=async()=>{lockAccess(true);try{const x=await api('google/start','POST',{});location.assign(x.url)}catch(e){msg(e.message);lockAccess(false)}};
+window.addEventListener('pageshow',e=>{if(e.persisted)lockAccess(false)});
 async function finishGoogle(){clearPortals();try{const x=await api('google/finish','POST',{code:oauthCode});msg(x.message);await enter()}catch(e){loggedOut();msg(e.message)}}
-el('authForm').onsubmit=e=>{e.preventDefault();auth(false)};el('signup').onclick=()=>auth(true);el('refreshAdmin').onclick=()=>loadAdmin().catch(e=>msg(e.message));el('logout').onclick=async()=>{try{await api('logout','POST',{})}catch(e){msg(e.message);return}loggedOut();msg('تم تسجيل الخروج.')}
+el('refreshAdmin').onclick=()=>loadAdmin().catch(e=>msg(e.message));el('logout').onclick=async()=>{try{await api('logout','POST',{})}catch(e){msg(e.message);return}loggedOut();msg('تم تسجيل الخروج.',true)}
 el('prepareBranches').onclick=()=>{const n=Number(el('count').value);if(!Number.isInteger(n)||n<1||n>50){msg('حدد عدد الفروع من 1 إلى 50.');return}const old=[...el('branches').querySelectorAll('.branch')].map(b=>[b.querySelector('.name').value,b.querySelector('.city').value]);el('branches').replaceChildren();for(let i=0;i<n;i++){const b=document.createElement('div');b.className='section branch';b.append(txt('h3','الفرع '+(i+1)));for(const [label,cls,max] of [['اسم الفرع','name',120],['المدينة','city',100]]){const l=txt('label',label,'field'),v=document.createElement('input');v.required=true;v.maxLength=max;v.className=cls;v.value=old[i]?.[cls==='name'?0:1]||'';l.append(v);b.append(l)}el('branches').append(b)}};
 el('businessForm').onsubmit=async e=>{e.preventDefault();const n=Number(el('count').value),branches=[...el('branches').querySelectorAll('.branch')].map(b=>({name:b.querySelector('.name').value,city:b.querySelector('.city').value}));if(branches.length!==n){msg('عدد الفروع لا يطابق خانات التسجيل.');return}const button=e.submitter;button.disabled=true;try{await api('business','POST',{business_name:el('businessName').value,activity:el('activity').value,city:el('city').value,declared_count:n,branches});await loadBusiness();msg('تم إرسال طلب التسجيل للمراجعة.')}catch(e){msg(e.message)}finally{button.disabled=false}};
-if(recoveryToken){clearPortals();show('resetPanel',true)}else if(oauthCode){finishGoogle()}else{enter().then(()=>{if(fromSignup)msg('تمت العودة من رابط التسجيل. سجّل الدخول للتحقق من حسابك.');if(oauthError)msg('تعذر تسجيل الدخول عبر Google. حاول من جديد بعد اكتمال إعداد الخدمة.');if(recoveryError)msg('الرابط غير صالح أو انتهت صلاحيته. استخدم أحدث رسالة وصلتك.');})}
+if(recoveryToken){clearPortals();openAccess(true)}else if(oauthCode){finishGoogle()}else{enter().then(()=>{if(fromSignup)msg('تمت العودة من رابط التسجيل. سجّل الدخول للتحقق من حسابك.',true);if(oauthError)msg('تعذر تسجيل الدخول عبر Google. حاول من جديد بعد اكتمال إعداد الخدمة.');if(recoveryError)msg('الرابط غير صالح أو انتهت صلاحيته. استخدم أحدث رسالة وصلتك.');})}
 </script></body></html>
