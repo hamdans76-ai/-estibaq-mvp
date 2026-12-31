@@ -1,15 +1,15 @@
-"""Empty, isolated onboarding portal. Supply a separately approved Supabase project.
+"""Invitation-only onboarding and field operations on the independent F&B pilot.
 No service key, seed records, production database or AI calls are built in.
 """
 import json, os, re, secrets, hashlib, base64
 from http.cookies import SimpleCookie
-from io import BytesIO
+import field_ops
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
 
-ROOT=Path(__file__).resolve().parent
+ROOT=Path(__file__).resolve().parents[1]
 COOKIE="estibaq_session"
 PKCE_COOKIE="estibaq_google_pkce"
 ID=re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
@@ -23,8 +23,8 @@ def config():
     key=os.getenv("ESTIBAQ_SUPABASE_PUBLISHABLE_KEY","")
     origin=os.getenv("ESTIBAQ_APP_ORIGIN","").rstrip("/")
     try:
-        uri=urlsplit(base); site=urlsplit(origin)
-        if uri.scheme!="https" or not re.fullmatch(r"[a-z0-9]+\.supabase\.co",uri.netloc) or uri.path or uri.query or uri.fragment: raise ValueError()
+        site=urlsplit(origin)
+        if base != "https://hxankhjjxjnmzknekyjm.supabase.co": raise ValueError()
         if not key.startswith("sb_publishable_") or not 20<=len(key)<=512: raise ValueError()
         if site.scheme!="https" or not site.hostname or site.username or site.password or site.path or site.query or site.fragment: raise ValueError()
     except ValueError: raise Denied(503,"لم يتم إعداد بيئة التسجيل المعزولة بعد.")
@@ -43,6 +43,8 @@ def remote(path,token=None,method="GET",data=None):
             if len(raw)>1_000_000: raise Denied(502,"تعذرت قراءة النتيجة.")
             return json.loads(raw) if raw else None
     except HTTPError as e:
+        if e.code==400 and path.startswith("/auth/v1/token?grant_type=password"):
+            raise Denied(401,"تحقق من البريد وكلمة المرور وتأكيد الحساب.") from None
         if e.code==429: raise Denied(429,"تجاوزت حد المحاولات. انتظر قبل إعادة الطلب.") from None
         raise Denied(401 if e.code==401 else 403 if e.code==403 else 409 if e.code==409 else 502,"تعذر تنفيذ العملية. تحقق من البيانات والصلاحية.") from None
     except (URLError, TimeoutError, ValueError):
@@ -104,12 +106,21 @@ def api(env):
     path=env["PATH_INFO"]; method=env["REQUEST_METHOD"]
     if method not in ("GET","POST","PATCH"): raise Denied(405,"الطريقة غير متاحة.")
     if method!="GET":
-        _,_,origin=config()
-        if env.get("HTTP_ORIGIN")!=origin or env.get("HTTP_X_ESTIBAQ_REQUEST")!="1": raise Denied(403,"مصدر الطلب غير مسموح.")
+        base,_,configured=config()
+        origins={configured}
+        # Only trust the stable branch alias supplied by Vercel itself. Do not
+        # build auth callbacks from Host, forwarded headers or request bodies.
+        branch=os.getenv("VERCEL_BRANCH_URL","")
+        if (os.getenv("VERCEL_ENV")=="preview" and
+            os.getenv("VERCEL_GIT_COMMIT_REF")=="feature/estibaq-fb-field-pilot" and
+            re.fullmatch(r"[a-z0-9-]+\.vercel\.app",branch)):
+            origins.add("https://"+branch)
+        origin=env.get("HTTP_ORIGIN")
+        if origin not in origins or env.get("HTTP_X_ESTIBAQ_REQUEST")!="1":
+            raise Denied(403,"مصدر الطلب غير مسموح.")
     if path=="/api/google/start" and method=="POST":
         x=body(env)
         if x: raise Denied(400,"طلب غير صالح.")
-        base,_,origin=config()
         verifier=secrets.token_urlsafe(48)
         challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         url=base+"/auth/v1/authorize?"+urlencode({"provider":"google","redirect_to":origin+"/","code_challenge":challenge,"code_challenge_method":"s256","prompt":"select_account"})
@@ -137,7 +148,6 @@ def api(env):
         x=body(env)
         if set(x)!={"email"} or not nonempty(x.get("email"),254) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",x["email"]):
             raise Denied(400,"أدخل بريدًا إلكترونيًا صحيحًا.")
-        _,_,origin=config()
         remote("/auth/v1/recover?"+urlencode({"redirect_to":origin}),method="POST",data={"email":x["email"].strip()})
         return 200,{"message":"إذا كان الحساب موجودًا، ستصلك رسالة تعيين كلمة المرور. افتح أحدث رسالة فقط."},[]
     if path=="/api/reset-password" and method=="POST":
@@ -164,7 +174,6 @@ def api(env):
                 if not isinstance(code,str) or not ID.fullmatch(code): raise Denied(403,"أدخل رمز الدعوة من مالك استباق.")
                 allowed=remote("/rest/v1/rpc/estibaq_portal_invite_check",method="POST",data={"p_email":data["email"],"p_code":code})
                 if allowed is not True: raise Denied(403,"الدعوة غير صالحة لهذا البريد أو تم إيقافها.")
-            _,_,origin=config()
             remote("/auth/v1/signup?"+urlencode({"redirect_to":origin}),method="POST",data=data)
             return 200,{"message":"تحقق من رسالة تأكيد البريد ثم سجل الدخول."},[]
         result=remote("/auth/v1/token?grant_type=password",method="POST",data=data)
@@ -174,10 +183,14 @@ def api(env):
         if not user.get("email_confirmed_at"): raise Denied(401,"أكد بريدك الإلكتروني أولًا.")
         return 200,{"message":"تم تسجيل الدخول."},[("Set-Cookie",COOKIE+"="+token+"; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=900")]
     if path=="/api/logout" and method=="POST":
-        try: remote("/auth/v1/logout",login_token(env),method="POST")
+        try: remote("/auth/v1/logout?scope=local",login_token(env),method="POST")
         except Denied: pass
         return 200,{"message":"تم الخروج."},[("Set-Cookie",COOKIE+"=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0")]
     token,uid,admin=identity(env)
+    if path.startswith("/api/field/"):
+        if admin: raise Denied(403,"الرصد خاص بصاحب المنشأة المعتمدة.")
+        return field_ops.handle(path[len("/api/field/"):],method,uid,token,
+                                body(env) if method=="POST" else None,remote,Denied)
     if path=="/api/me" and method=="GET": return 200,{"role":"platform_owner" if admin else "business_owner"},[]
     if path=="/api/platform/slots":
         if not admin: raise Denied(403,"هذه الصلاحية لمالك استباق فقط.")
@@ -230,7 +243,9 @@ def api(env):
 
 def app(environ,start_response):
     try:
-        if environ["PATH_INFO"]=="/" and environ["REQUEST_METHOD"]=="GET":
+        if environ["PATH_INFO"]=="/field.js" and environ["REQUEST_METHOD"]=="GET":
+            result=(ROOT/"field.js").read_bytes(); code=200; headers=[("Content-Type","text/javascript; charset=utf-8")]
+        elif environ["PATH_INFO"]=="/" and environ["REQUEST_METHOD"]=="GET":
             result=(ROOT/"index.html").read_bytes(); code=200; headers=[("Content-Type","text/html; charset=utf-8")]
         else:
             code,payload,more=api(environ);result=json.dumps(payload,ensure_ascii=False).encode();headers=[("Content-Type","application/json; charset=utf-8")]+more
