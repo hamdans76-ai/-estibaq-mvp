@@ -146,6 +146,26 @@ async function renderWorkspace(business) {
     return data.rows.filter(r=>(!branch||String(r.branch_no)===branch)&&(!topic||r.topic===topic));
   }
   function intake() {
+    const sources=txt('div','','workspace-grid');
+    const providers=[
+      ['Google Maps','G','https://business.google.com/','إدارة ملف النشاط التجاري والتقييمات'],
+      ['TikTok','♪','https://www.tiktok.com/','حساب المنشأة'],
+      ['Snapchat','S','https://profile.snapchat.com/','الملف العام'],
+      ['Instagram','◎','https://www.instagram.com/','حساب المنشأة المهني'],
+      ['X','𝕏','https://x.com/','حساب المنشأة'],
+      ['Facebook','f','https://business.facebook.com/','صفحة المنشأة'],
+      ['YouTube','▶','https://studio.youtube.com/','قناة المنشأة'],
+      ['WhatsApp','☎','https://business.whatsapp.com/','حساب الأعمال']
+    ];
+    content.append(txt('h4','مركز ربط منصات المنشأة'),txt('p','افتح إدارة حسابك لدى المنصة. هذه روابط تجهيز وليست تفويض OAuth أو ربطًا فعليًا. لا ترسل كلمات المرور إلى استباق.'));
+    for(const [name,symbol,url,hint] of providers){
+      const card=txt('article','','panel');
+      const mark=txt('div',symbol,'metric');mark.setAttribute('aria-hidden','true');
+      const link=txt('a','فتح إدارة الحساب');link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+      card.append(mark,txt('h4',name),txt('span','غير مرتبط','tag'),txt('p',hint),link);
+      sources.append(card);
+    }
+    content.append(sources,txt('h4','إدخال الرصد المتاح حاليًا'));
     const container=txt('div','','grid');
     const manual=txt('form','','panel'), csv=txt('form','','panel');
     manual.append(txt('h4','الرصد اليومي'));
